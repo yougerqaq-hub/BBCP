@@ -1,0 +1,1 @@
+ if(i===7)return weeklyPage(back)+'<section><h3>地图入口测试</h3><p>MuMu 0 · 国服　选择目标章节后点击「自动导航测试全章」，自动查找章节并逐屏打开地点列表。不会选择关卡。</p>'+btn('打开测试窗口',async()=>{if(weekBusy||live?.running||live?.battle)return plusAlert('请先停止战斗');try{let r=await fetch('map-test',{method:'POST'});if(!r.ok)throw Error('测试组件启动失败，请检查本机测试目录');}catch(e){plusAlert(e.message)}},'primary')+'</section>'

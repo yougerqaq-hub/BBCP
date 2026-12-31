@@ -1,0 +1,17 @@
+/out/
+__pycache__/
+*.pyc
+*.exe
+*.dll
+*.zip
+*.png
+*.jpg
+*.mp4
+*.log
+*.jsonl
+*.json
+Cache/
+local-ui/
+.env
+*.key
+*.pfx
