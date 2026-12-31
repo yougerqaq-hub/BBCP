@@ -182,12 +182,12 @@ function weeklyPage(back){
  if(bondServer()!=='CN')return '<section><h2>'+back+'自动周常</h2>目前仅支持国服 MuMu 0</section>'
  const r=weekResult,plan=r?.plans[weekMode],lock=weekBusy?'disabled':''
  let html='<section><div class="row"><h2 style="margin:0;flex:1">'+back+'自动周常 · 国服</h2>'+btn(r?'重新读取':'读取周常并规划',scanWeek,'primary',lock)+(weekBusy?btn('停止',stopWeek):'')+'</div><p style="color:#86dbd3">'+esc(weekMsg||'MuMu 0　·　只读取任务板，执行时再确认每日副本是否开放')+'</p></section>'
- html+='<section class="row"><b>导航截图间隔</b>'+sel([50,75,100,150,200,300,500].map(v=>[v,v+' ms']),navigationPoll(),v=>localStorage.setItem('weekly.poll',v))+'<small>默认 100 ms · 下次定位时生效 · 切章最长等待 15 秒</small></section>'
+ html+='<section class="row"><b>导航截图间隔</b>'+sel([50,75,100,150,200,300,500].map(v=>[v,v+' ms']),navigationPoll(),v=>localStorage.setItem('weekly.poll',v))+tip57('默认 100 ms · 下次定位时生效 · 切章最长等待 15 秒')+'</section>'
  html+='<section class="row"><b>本地诊断</b>'+btn(replayActive?'正在录制 · 停止录制':replayEnabled?'自动录制：开':'自动录制：关',async()=>{
   if(replayActive){await replayCall('stop');replayActive=false}
   else replayEnabled=!replayEnabled
   localStorage.setItem('weekly.replay',replayEnabled?'on':'off');render()
- })+btn('打开录像目录',()=>replayCall('open'))+'<small>一键执行期间录制 MuMu 0 国服画面及操作 · 容量和清理时间可设置</small>'+'</section>'
+ })+btn('打开录像目录',()=>replayCall('open'))+tip57('一键执行期间录制 MuMu 0 国服画面及操作 · 容量和清理时间可设置')+'</section>'
  if(!r)return html
  const done=r.tasks.filter(t=>t.done).length
  html+='<section>'+btn((weekOpen?'▾':'▸')+'　本周进度　'+done+' / '+r.tasks.length+'　　'+(weekOpen?'收起':'展开'),()=>{weekOpen=!weekOpen;render()}) 
@@ -210,7 +210,7 @@ function weeklyPage(back){
  if(plan.warning)html+='<p>'+esc(plan.warning)+'</p>'
  else if(!plan.routes?.length)html+='<p>已无待刷任务</p>'
  else for(const [i,q] of plan.routes.entries())html+='<div style="margin:12px 0;padding:14px 18px;border-radius:12px;background:#141e2e;border:1px solid #324258;display:flex;gap:18px;align-items:center"><b style="color:#83e2d4;font-size:19px">0'+(i+1)+'</b><div style="flex:1"><small>'+esc(q.chapter)+'　›　'+esc(q.spot)+'</small><h3 style="margin:6px 0">'+esc(q.quest)+'</h3><span style="color:#83e2d4">'+esc(q.gains)+'</span></div><div style="text-align:right"><strong style="color:#f7d289;font-size:18px">× '+q.runs+'</strong><p>'+q.ap+' AP / 次</p></div></div>'
- return html+'<small>Mooncell · '+esc(r.status)+'　|　按常规 AP 规划，限时减免以游戏为准。掉落按期望值估算。</small></section>'
+ return html+'<small>Mooncell · '+esc(r.status)+'</small><p data-note57>按常规 AP 规划，限时减免以游戏为准。掉落按期望值估算。</p></section>'
 }
 
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)],clone=x=>JSON.parse(JSON.stringify(x));
@@ -787,6 +787,55 @@ function raw(k){
  modal('兼容字段 · '+k,`<p data-note57>保留原版扩展参数。修改前请确认格式。</p><textarea id="raw">${esc(JSON.stringify(p[k]??[],null,2))}</textarea>`+btn('应用到草稿',()=>{try{put(k,JSON.parse($('#raw').value))}catch(e){pluginFault('插件操作失败',e)}},'gold'))
 }
 function name55(){return groups[active]?.title||front.map(j=>p[sk(j)]).find(Boolean)||'未命名队伍'}
+function parseNotes114(markdown){
+ const versions=[]
+ let entry,section
+ for(const line of markdown.split(/\r?\n/)){
+  const version=/^## (\d+\.\d+\.\d+)（(\d{4}-\d{2}-\d{2})）\s*$/.exec(line)
+  if(line.startsWith('## ')){
+   entry=null;section=null
+   if(version){
+    entry={version:version[1],date:version[2],sections:[]}
+    versions.push(entry)
+   }
+  }else if(entry&&line.startsWith('### ')){
+   section={title:line.slice(4),items:[]}
+   entry.sections.push(section)
+  }else if(section&&line.startsWith('- '))section.items.push(line.slice(2))
+ }
+ return versions.filter(v=>v.sections.some(s=>s.items.length))
+}
+async function history114(){
+ modal('版本更新内容','<div id="history114" aria-live="polite">正在读取版本记录…</div>')
+ const host=$('#history114'),dialog=$('dialog')
+ function dispose(){
+  host.onclick=null
+  host.replaceChildren()
+ }
+ dialog.addEventListener('close',dispose,{once:true})
+ const active=()=>host.isConnected&&dialog.open
+ try{
+  const r=await fetch('bbcp-update',{method:'POST',body:'history',cache:'no-store'})
+  const data=await r.json()
+  if(!active())return
+  if(!r.ok||data.error)throw Error(data.error||'日志暂不可用')
+  const versions=parseNotes114(data.notes)
+  if(!versions.length)throw Error('没有可显示的记录')
+  host.innerHTML='<div class="list114" aria-label="版本列表">'+versions.map((v,i)=>'<button data-ver="'+i+'">'+esc(v.version)+'</button>').join('')+'</div><article></article>'
+  function select(index){
+   const v=versions[index],article=host.querySelector('article')
+   host.querySelectorAll('[data-ver]').forEach((el,i)=>el.setAttribute('aria-pressed',String(i===index)))
+   article.innerHTML='<h2>'+(index?'版本':'最新版本')+' v'+esc(v.version)+'</h2><div class="date114">发布日期 '+esc(v.date)+'　·　当前版本 v'+esc(data.current)+'</div>'+v.sections.map(s=>'<section><h3>'+esc(s.title)+'</h3><ul>'+s.items.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul></section>').join('')
+   article.scrollTop=0
+  }
+  host.onclick=e=>{const b=e.target.closest('[data-ver]');if(b)select(+b.dataset.ver)}
+  select(0)
+ }catch(e){
+  if(!active())return
+  host.innerHTML='<p>暂时无法读取更新记录，请检查网络后重试。</p><button>重试</button>'
+  host.querySelector('button').onclick=history114
+ }
+}
 async function updates113(op='status'){
  modal('检查 BBCP 更新','<p id="waiting113">正在读取 BBCP 发布信息…</p>')
  try{
@@ -794,7 +843,7 @@ async function updates113(op='status'){
   if(!$('#waiting113'))return
   if(!r.current)throw Error(r.error)
   const status=r.checking?'正在检查…':r.pending?'已校验更新包，将在退出插件后安装。':r.error?r.error:r.available?'发现新版 '+r.latest:r.latest?'当前已是最新版本':'尚未检查'
-  modal('检查 BBCP 更新','<section><b>BBChannelPlus · '+(r.channel==='stable'?'正式版':'隔离版')+' '+esc(r.current)+'</b><p>'+esc(status)+'</p><p><small>只检查 github.com/yougerqaq-hub/BBCP 的正式发布。开启后启动时及每小时自动检查，下载并校验新版，退出时安装。不会更新 BBC 本体。</small></p><label class="row"><input type="checkbox" id="auto113" '+(r.enabled?'checked':'')+'>自动获取更新</label></section><div class="row">'+btn('检查更新',()=>updates113('check'),'gold')+(r.available&&!r.pending?btn('下载并在退出时安装',()=>updates113('install')):'')+'</div>')
+  modal('检查 BBCP 更新','<section><div class="bar"><b>BBChannelPlus · '+(r.channel==='stable'?'正式版':'隔离版')+' '+esc(r.current)+'</b></div><p>'+esc(status)+'</p><p data-note57>只检查 github.com/yougerqaq-hub/BBCP 的正式发布。开启后启动时及每小时自动检查，下载并校验新版，退出时安装。不会更新 BBC 本体。</p><label class="row"><input type="checkbox" id="auto113" '+(r.enabled?'checked':'')+'>自动获取更新</label></section><div class="row">'+btn('检查更新',()=>updates113('check'),'gold')+(r.available&&!r.pending?btn('下载并在退出时安装',()=>updates113('install')):'')+'</div>')
   $('#auto113').onchange=e=>updates113(e.target.checked?'on':'off')
   if(r.checking)setTimeout(()=>{if($('#auto113')&&$('dialog').open)updates113()},1500)
  }catch(e){modal('检查 BBCP 更新','<p>'+esc(e.message)+'</p>')}
@@ -811,19 +860,30 @@ async function storage113(action,extra={}){
  return r
 }
 async function cacheSettings(){
+ draw113({cfg:{},path:'正在读取…'},'',true)
+ const page=$('#usage113')
  try{
- modal('缓存','<p>正在统计本地存储…</p>')
- const state=await storage113('read')
- if($('#modal').textContent.includes('正在统计本地存储'))draw113(state)
- }catch(e){modal('缓存','<p>'+esc(e.message)+'</p>')}
+  const state=await storage113('config')
+  if(!page.isConnected||!$('dialog').open)return
+  draw113(state)
+ }catch(e){if(page.isConnected&&$('dialog').open)modal('缓存','<p>'+esc(e.message)+'</p>')}
 }
-function draw113(state,note=''){
- const {cfg,path,sizes}=state
+function usage113({cfg,sizes,required=[]}){
  const names=['必要资源','异常日志','游戏录像','操作记录'],days=['dayLog','dayVideo','dayOps']
  const colors=['#70abfa','#ffa567','#54d7aa','#b098ff']
  const fmt=n=>n>=1048576?(n/1048576).toLocaleString('zh-CN',{maximumFractionDigits:2})+' MB':n>=1024?Math.ceil(n/1024)+' KB':n+' B'
- const limits=[sizes[0],cfg.reportHigh*1048576,cfg.high*1048576,cfg.ops*1048576]
- const sum=a=>a.reduce((x,y)=>x+y,0),total=sum(limits),used=sum(sizes)
+ const limits=[sizes?.[0]??0,cfg.reportHigh*1048576,cfg.high*1048576,cfg.ops*1048576]
+ const sum=a=>a.reduce((x,y)=>x+y,0),total=sum(limits),used=sum(sizes||[])
+ let html='<div class="bar"><b>'+(sizes?'已使用 '+fmt(used):'正在统计本地存储…')+'</b><span>总额度 '+(sizes?fmt(total):'—')+'</span>'+tip57('必要资源保留在原位置。总额度为必要资源实际大小与三类上限之和。')+'</div>'
+ html+='<div class="track113">'+(sizes?'<div class="fill113">'+sizes.map((v,i)=>'<i style="background:'+colors[i]+';width:'+100*v/Math.max(total,used,1)+'%"></i>').join('')+'</div>':'')+'</div>'
+ html+=names.map((n,i)=>'<div style="display:flex;justify-content:space-between;margin:6px 0"><span style="color:'+colors[i]+'">● '+n+'</span><span>'+(sizes?fmt(sizes[i]):'—')+(i?(limits[i]?' / '+fmt(limits[i]):'')+(sizes&&sizes[i]>limits[i]?' · 超额':''):' · 不可清理')+'</span></div>').join('')
+ if(required.length)html+='<details class="paths113"><summary>查看必要资源位置与占用</summary>'+required.map(([name,path,bytes])=>'<div><b>'+esc(name)+'</b> · '+fmt(bytes)+'<br><small>'+esc(path)+'</small></div>').join('')+'</details>'
+ return html
+}
+function draw113(state,note='',loading=false){
+ const {cfg,path}=state
+ const names=['必要资源','异常日志','游戏录像','操作记录'],days=['dayLog','dayVideo','dayOps']
+ const colors=['#70abfa','#ffa567','#54d7aa','#b098ff']
  const warn=t=>{const el=$('#warn113');if(el){el.textContent=t;el.scrollIntoView({block:'nearest'})}}
  async function run(action,extra={},msg=''){
   if(msg)return modal('确认操作','<p>'+esc(msg)+'</p><div class="row">'+btn('取消',()=>draw113(state))+btn('确认',()=>run(action,extra),'gold')+'</div>')
@@ -831,7 +891,7 @@ function draw113(state,note=''){
    if(action==='open'){await storage113(action);return}
    modal('缓存','<p>正在处理，请稍候…</p>')
    const r=await storage113(action,extra)
-   if($('#modal').textContent.includes('正在处理，请稍候'))draw113(r.cancel?state:r,r.cancel?'':action==='save'?'设置已保存':'操作完成')
+   if($('#modal').textContent.includes('正在处理，请稍候'))draw113(r.cancel?state:r,r.cancel?'':action==='save'?'设置已保存':r.pending?'已安排迁移，下次启动生效':'操作完成')
   }catch(e){draw113(state,e.message)}
  }
  function save(){
@@ -848,17 +908,30 @@ function draw113(state,note=''){
  }
  const field=k=>{
   const [title,v,min,max,unit='MB']=quota113[k]
-  return '<label class="field">'+title+'（'+unit+'）<input type="number" id="q113'+k+'" min="'+min+'" max="'+max+'" step="1" value="'+cfg[k]+'"></label>'
+  return '<label class="field">'+title+'（'+unit+'）<input type="number" id="q113'+k+'" min="'+min+'" max="'+max+'" step="1" value="'+(cfg[k]??'')+'"></label>'
  }
- const group=(i,keys,desc)=>'<section><div class="bar"><b style="color:'+colors[i]+'">'+names[i]+'</b>'+btn('清空',()=>run('clear',{kind:i-1},'清空全部'+names[i]+'？此操作无法撤销。'))+'</div><div class="grid">'+keys.map(field).join('')+'</div><p><small>'+desc+'</small></p></section>'
- let html='<div style="max-height:69vh;overflow:auto;padding:0 12px 0 2px"><section><div class="bar"><b>已使用 '+fmt(used)+'</b><span>总额度 '+fmt(total)+'</span></div>'
- html+='<div style="display:flex;height:12px;border-radius:8px;overflow:hidden;background:#8592a443;margin:14px 0">'+sizes.map((v,i)=>'<i style="background:'+colors[i]+';width:'+100*v/Math.max(total,used)+'%"></i>').join('')+'</div>'
- html+=names.map((n,i)=>'<div style="display:flex;justify-content:space-between;margin:6px 0"><span style="color:'+colors[i]+'">● '+n+'</span><span>'+fmt(sizes[i])+(i?' / '+fmt(limits[i])+(sizes[i]>limits[i]?' · 超额':''):' · 不可清理')+'</span></div>').join('')
- html+='<small>必要资源包括本地头像、地图、识别组件、队伍、配置和用户数据，保留在原位置。总额度为必要资源实际大小与三类上限之和。</small></section>'
- html+='<section><b>缓存位置</b><p style="overflow-wrap:anywhere">'+esc(path)+'</p><div class="row">'+btn('打开本地缓存文件夹',()=>run('open'))+btn('更改位置',()=>run('move',{},'选择目标父文件夹后，将缓存迁移到其中的 BBCPlusCache，成功后移除原缓存。'))+btn('恢复默认位置',()=>run('reset',{},'将缓存移回插件目录下的 Cache？'))+'</div></section>'
+ const group=(i,keys,desc)=>'<section><div class="bar"><b style="color:'+colors[i]+'">'+names[i]+'</b>'+btn('清空',()=>run('clear',{kind:i-1},'清空全部'+names[i]+'？此操作无法撤销。'))+'</div><div class="grid">'+keys.map(field).join('')+'</div><p data-note57>'+desc+'</p></section>'
+ let html='<div style="max-height:69vh;overflow:auto;padding:0 12px 0 2px"><section><div id="usage113">'+usage113(state)+'</div>'
+ html+='</section>'
+ html+='<section><div class="bar"><b>本地资源位置</b>'+tip57('LocalData 中的 WebView、草稿、设置和连接数据受保护。更改路径将在下次启动时生效。')+'</div><p style="overflow-wrap:anywhere">'+esc(path)+'</p>'+(state.pending?'<p style="overflow-wrap:anywhere">下次启动迁移至 '+esc(state.pending)+'</p>':'')+'<div class="row">'+btn('打开本地缓存文件夹',()=>run('open'))+btn('更改位置',()=>run('move',{},'下次启动时迁移缓存与受保护的本地数据。请先退出其他 BBC 实例，校验成功后移除原副本。'))+btn('恢复默认位置',()=>run('reset',{},'下次启动时将缓存和本地数据移回插件目录下的 Cache？'))+'</div></section>'
  html+=group(1,['reportHigh','reportLow'],'包括异常日志和对应截图。')+group(2,['high','low','files','minutes','movie'],'每场一个文件，超出个数先删最早的。达到时长或大小上限后停录，下一场恢复。')+group(3,['ops','opsLow'],'包括操作时间轴、导航和结算耗时记录。清空后保留录像。')
- html+='<section><b>每日清理昨天及更早的内容</b><div class="row">'+days.map((k,i)=>'<label><input id="q113'+k+'" type="checkbox" '+(cfg[k]?'checked':'')+'>'+names[i+1]+'</label>').join('')+'</div><small>每场结束检查容量，超限后清至目标。目标为 0 时清空该类可清理文件。</small></section></div>'
+ html+='<section><div class="bar"><b>每日清理昨天及更早的内容</b></div><div class="row">'+days.map((k,i)=>'<label><input id="q113'+k+'" type="checkbox" '+(cfg[k]?'checked':'')+'>'+names[i+1]+'</label>').join('')+'</div><p data-note57>每场结束检查容量，超限后清至目标。目标为 0 时清空该类可清理文件。</p></section></div>'
  modal('缓存',html+'<p id="warn113" style="color:#f5ad70">'+esc(note)+'</p><div class="row">'+btn('恢复默认设置',()=>{for(const [k,v] of Object.entries(quota113))$('#q113'+k).value=v[1];days.forEach(k=>$('#q113'+k).checked=false)})+btn('清空全部缓存',()=>run('clear',{kind:3},'删除全部异常日志、录像和操作记录？必要资源和用户数据会保留。'))+btn('保存设置',save,'gold')+'</div>')
+ if(loading){
+  $('#modal').querySelectorAll('button:not(.closeX),input').forEach(el=>el.disabled=true)
+ }else if(!state.sizes){
+  const target=$('#usage113')
+  requestAnimationFrame(()=>requestAnimationFrame(async()=>{
+   if(!target.isConnected||!$('dialog').open)return
+   try{
+    const result=await storage113('read')
+    if(!target.isConnected||!$('dialog').open)return
+    Object.assign(state,result)
+    target.innerHTML=usage113(state)
+   }catch(e){if(target.isConnected)target.textContent='统计失败 · '+e.message}
+  }))
+ }
+
 }
 function settings(){
  const toggles={firstBattleSet:'首次调速',randomTouch:'随机点击',clearAP:'清空体力',allowOtherApple:'允许其他苹果',gameCrushRestart:'闪退重启',allNotSkip:'ALL 页不切职阶',addFriend:'添加好友',noChain:'避免连携',noSpeedupSkill:'不加速技能',stuckRestart:'卡死重启'};
@@ -910,23 +983,23 @@ const items101=[
  ['文件管理','打开与保存队伍配置','M2 6h8l2 2h10l-2 12H3z M3 6V4h6l2 2'],
  ['常用工具','素材查询、记事本与活动工具','M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M17 14v6 M14 17h6'],
  ['系统操作','定时关机与清除 ADB','M12 2v10 M6 5a9 9 0 1 0 12 0'],
- ['更新','最新补丁与安装包','M12 3v12 M7 10l5 5 5-5 M4 16v4h16v-4'],
+ ['更新','BBC 补丁与 BBCP 更新','M12 3v12 M7 10l5 5 5-5 M4 16v4h16v-4'],
  ['偏好','快捷键与提示音','M3 6h6 M13 6h8 M3 12h12 M19 12h2 M3 18h3 M10 18h11 M9 4h4v4H9z M15 10h4v4h-4z M6 16h4v4H6z'],
  ['羁绊计算','根据队伍与礼装推荐组合','M12 20 3 11C-1 4 8 0 12 7 16 0 25 4 21 11Z M6 12h4l2-3 2 5 2-2h2'],
  ['自动周常','任务进度与关卡规划','M4 5h16v16H4z M8 2v5 M16 2v5 M4 10h16 M8 15l3 3 5-5'],
  ['识别','助战礼装、指令纹章与掉落','M3 9V4h5 M16 4h5v5 M21 15v5h-5 M8 20H3v-5 M3 12h18 M9 9h6v6H9z']
 ]
 items101.push(['缓存','存储用量、自动清理与迁移','M4 5h16v14H4z M4 13h16 M7 16h2 M12 16h2'])
-items101.push(['检查 BBCP 更新','版本检查与自动获取更新','M20 9a8 8 0 1 0 0 6 M20 4v5h-5 M12 7v10 M8 13l4 4 4-4'])
+ui101.pins=[...new Set(ui101.pins.map(i=>i===10?4:i))]
 const icon101=i=>'<svg class="symbol101" viewBox="0 0 24 24"><path d="'+items101[i][2]+'"/></svg>'
-const sets101=[[0,1,3,4,5,9,10],[6,7,8,2]]
-function enter101(i){if(i===10)return updates113();if(i===9)return cacheSettings();ui101.cat=sets101[1].includes(i)?1:0;ui101.sub=i;if(i<6)toolIndex=i;tab=i===6?5:4;render();$('main').scrollTop=0}
+const sets101=[[0,1,3,4,5,9],[6,7,8,2]]
+function enter101(i){if(i===9)return cacheSettings();ui101.cat=sets101[1].includes(i)?1:0;ui101.sub=i;if(i<6)toolIndex=i;tab=i===6?5:4;render();$('main').scrollTop=0}
 function home101(){ui101.sub=-1;navigate(4)}
 function portal101(){
  const u=ui101
  function group(k){
  const title=k?'其他功能':'系统功能'
- return '<section class="category101 k'+k+'"><h2>'+title+'</h2><div class="tiles101">'+sets101[k].map(i=>btn(icon101(i)+'<span><b>'+items101[i][0]+'</b><small>'+items101[i][1]+'</small></span>'+(i===7?'<small class="soon101">待开发</small>':'<i>›</i>'),()=>enter101(i),'cell101')).join('')+'</div></section>'
+ return '<section class="category101 k'+k+'"><h2>'+title+'</h2><div class="tiles101">'+sets101[k].map(i=>btn(icon101(i)+'<span><b>'+items101[i][0]+'</b><small>'+items101[i][1]+'</small></span>'+'<i>›</i>',()=>enter101(i),'cell101')).join('')+'</div></section>'
  }
  const modes='<div class="switch101">'+['A','B','C'].map((v,i)=>btn(['双栏','分类','紧凑'][i],()=>{u.v=v;localStorage.setItem('plus.layout101',v);render()},v===u.v?'on':'')).join('')+'</div>'
  const heading=u.v==='B'?'<div class="row">'+['系统功能','其他功能'].map((v,i)=>btn(v,()=>{u.cat=i;render()},u.cat===i?'on':'')).join('')+'</div>':'<h1>功能</h1>'
@@ -1422,11 +1495,11 @@ const toolHints58={
  '文件':'打开和保存的是 BBC 当前任务页的队伍配置。要导出 Plus 临时配队，请使用页眉的「导出配队」。',
  '常用功能':'可查询素材掉落、打开记事本或使用活动工具。',
  '系统':'可设置或取消定时关机。清除 ADB 进程会中断所有 ADB 连接，包括其他模拟器。',
- '更新':'「最新补丁」打开 BBC 作者的发布页面。「安装更新包」调用原版 BBC 的更新功能。更新前请先停止战斗。',
+ '更新':'「最新补丁」打开 BBC 作者的发布页面。「安装更新包」调用原版 BBC 的更新功能。「检查 BBCP 更新」只更新插件，可在其中开启自动获取。更新前请先停止战斗。',
  '偏好':'在这里设置 BBC 快捷键和提示音。助战筛选、战斗和停止条件请到左侧「运行设置」调整。'
 }
 function toolPage(){
- return '<div class="row">'+tools13.map(([title],i)=>btn(title,()=>{toolIndex=i;render()},i===toolIndex?'on':'')).join('')+'</div><section><h2>'+tools13[toolIndex][0]+'</h2><div class="row">'+tools13[toolIndex].slice(1).map(x=>btn(x,()=>x==='识别礼装'?scanCE():send13(x))).join('')+(toolIndex===3?btn('诊断文件夹',reports104):'')+'</div><p id="feedback"></p><p data-note57>'+esc(toolHints58[tools13[toolIndex][0]])+'</p></section><section><div class="row"><h2>接入 BBC 3.96</h2>'+btn('启动 Bridge',startBridge54,'on')+'</div><p data-note57>启动时自动加载 Bridge.py。若原版有弹窗，请先处理再重试。</p>'+btn('重新接入 BBC',()=>{sig17='';return fetch('retry',{method:'POST'})})+btn('诊断文件夹',reports104)+btn('异常报告',()=>modal('异常报告 · 最近 30 条','<textarea readonly style="width:100%;height:360px">'+esc(JSON.parse(localStorage.getItem('plus.errors')||'[]').join('\n\n')||'暂无异常')+'</textarea>'))+btn('显示原版',()=>showOriginal(true))+btn('隐藏原版',()=>showOriginal(false))+'<p data-note57>手动接入可用 BBC 的「文件 → 运行测试代码」选择 plugin 下的 Bridge.py。</p></section>'
+ return '<div class="row">'+tools13.map(([title],i)=>btn(title,()=>{toolIndex=i;render()},i===toolIndex?'on':'')).join('')+'</div><section><h2>'+tools13[toolIndex][0]+'</h2><div class="row">'+tools13[toolIndex].slice(1).map(x=>btn(x,()=>x==='识别礼装'?scanCE():send13(x))).join('')+(toolIndex===4?btn('检查 BBCP 更新',()=>updates113(),'gold')+btn('版本更新内容',history114):'')+(toolIndex===3?btn('诊断文件夹',reports104):'')+'</div><p id="feedback"></p><p data-note57>'+esc(toolHints58[tools13[toolIndex][0]])+'</p></section><section><div class="row"><h2>接入 BBC 3.96</h2>'+btn('启动 Bridge',startBridge54,'on')+'</div><p data-note57>启动时自动加载 Bridge.py。若原版有弹窗，请先处理再重试。</p>'+btn('重新接入 BBC',()=>{sig17='';return fetch('retry',{method:'POST'})})+btn('诊断文件夹',reports104)+btn('异常报告',()=>modal('异常报告 · 最近 30 条','<textarea readonly style="width:100%;height:360px">'+esc(JSON.parse(localStorage.getItem('plus.errors')||'[]').join('\n\n')||'暂无异常')+'</textarea>'))+btn('显示原版',()=>showOriginal(true))+btn('隐藏原版',()=>showOriginal(false))+'<p data-note57>手动接入可用 BBC 的「文件 → 运行测试代码」选择 plugin 下的 Bridge.py。</p></section>'
 }
 let waiting=0,seenMsg='',polling=false
 const labels16={ok:'确定',cancel:'取消',yes:'是',no:'否',retry:'重试',abort:'中止',ignore:'忽略'}

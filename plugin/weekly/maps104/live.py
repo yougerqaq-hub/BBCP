@@ -57,7 +57,7 @@ def trace_action(kind,x,y,end=None):
  import os,sys,json
  from pathlib import Path
  try:
-  root=Path(os.environ['LOCALAPPDATA'])/'BBCPlus'
+  from retention import BASE as root
   folder=Path((root/'link/replay-active').read_text('utf-8-sig'))
   from retention import directory
   if folder.parent!=directory()/'Replay' or (folder/'stop').exists():return

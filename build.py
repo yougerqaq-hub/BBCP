@@ -18,6 +18,7 @@ def generate(channel):
   file.parent.mkdir(parents=True,exist_ok=True)
   if iso:
    content=content.replace('"BBCPlus"','"BBCPlusWeeklyTest"').replace("'BBCPlus'","'BBCPlusWeeklyTest'").replace("'BBCPlus/link/","'BBCPlusWeeklyTest/link/").replace('BBCPlusCache','BBCPlusIsolatedCache').replace('BBC Plus '+version+'   ·','BBC Plus '+version+' 隔离测试 ·')
+   if file.name=='Bridge.py':content=content.replace("folder_name='plugin'","folder_name='WeeklyTest'")
   file.write_bytes(content.encode())
   return file
  members=[]

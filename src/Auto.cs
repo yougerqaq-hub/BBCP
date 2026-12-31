@@ -152,7 +152,7 @@ partial class Studio {
  var h=Window(p.Id,false);if(h==IntPtr.Zero)h=AssistedWindow54(p.Id);
  if(h==IntPtr.Zero)throw new Exception("未找到 BBC 主窗口");
  revealBBC=visible;
- var folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BBCPlus","link");
+ var folder=Path.Combine(local113,"link");
  var path=Path.Combine(folder,"status");
  if(File.Exists(path)){
   var state=(System.Collections.Generic.Dictionary<string,object>)new System.Web.Script.Serialization.JavaScriptSerializer().DeserializeObject(File.ReadAllText(path));
@@ -174,7 +174,7 @@ partial class Studio {
 #endif
  }
  void Link(){
- var file=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BBCPlus","link","status");
+ var file=Path.Combine(local113,"link","status");
  var exe=Path.Combine(bbc,@"dist\BBchannel64\BBchannel.exe");
  var script=Path.Combine(root,"Bridge.py");
  if(!File.Exists(script))throw new Exception("缺少 Bridge.py");

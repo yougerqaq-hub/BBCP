@@ -15,18 +15,18 @@ class Tests {
   string marker=Path.Combine(dir,"Cache","keep");
   Directory.CreateDirectory(Path.GetDirectoryName(marker));
   File.WriteAllText(marker,"safe");
-  Reject(()=>Install.Apply(dir,zip,"incorrect","1.1.3","stable"));
-  Reject(()=>Install.Apply(dir,zip,hash,"1.1.3","isolated"));
+  Reject(()=>Install.Apply(dir,zip,"incorrect","1.1.4","stable"));
+  Reject(()=>Install.Apply(dir,zip,hash,"1.1.4","isolated"));
   string bad=Path.Combine(dir,"bad.zip");
   using(var archive=ZipFile.Open(bad,ZipArchiveMode.Create))archive.CreateEntry("../ignored");
-  Reject(()=>Install.Apply(dir,bad,Install.Hash(bad),"1.1.3","stable"));
+  Reject(()=>Install.Apply(dir,bad,Install.Hash(bad),"1.1.4","stable"));
   if(File.Exists(Path.Combine(dir,"ignored")))throw new Exception("unsafe path");
   using(var fail=File.Open(Path.Combine(dir,"weekly/maps104/weekly.py"),FileMode.Open,FileAccess.Read,FileShare.None)){
-   Reject(()=>Install.Apply(dir,zip,hash,"1.1.3","stable"));
+   Reject(()=>Install.Apply(dir,zip,hash,"1.1.4","stable"));
    if(File.ReadAllText(Path.Combine(dir,"Bridge.py"))!="before")throw new Exception("rollback failed");
   }
-  Install.Apply(dir,zip,hash,"1.1.3","stable");
-  Reject(()=>Install.Apply(dir,zip,hash,"1.1.3","stable"));
+  Install.Apply(dir,zip,hash,"1.1.4","stable");
+  Reject(()=>Install.Apply(dir,zip,hash,"1.1.4","stable"));
   if(File.ReadAllText(marker)!="safe")throw new Exception("user data changed");
   Console.WriteLine("Updater checks passed");
  }

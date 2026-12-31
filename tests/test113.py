@@ -9,14 +9,20 @@ sys.modules['live']=types.ModuleType('live')
 import replay,retention as r
 with tempfile.TemporaryDirectory(dir=here) as temp:
  t=Path(temp)
- r.PLUGIN=t/'BBC/plugin';r.DEFAULT=r.PLUGIN/'Cache';r.BASE=t/'profile';r.PTR=r.BASE/'cache-path.txt';r.CFG=r.BASE/'retention.json'
- legacy=r.BASE/'Diagnostics'
+ r.PLUGIN=t/'BBC/plugin';r.DEFAULT=r.PLUGIN/'Cache';r.OLD=t/'profile';r.PTR=r.PLUGIN/'cache-path.txt';r.paths()
+ legacy=r.OLD/'Diagnostics'
  legacy.mkdir(parents=True)
  (legacy/'BBC-20261231-121212-abcdefff.log').write_text('exception')
  (legacy/'user.json').write_text('user')
- (r.BASE/'link').mkdir()
+ (r.OLD/'link').mkdir()
+ (r.OLD/'WebView').mkdir()
+ (r.OLD/'WebView/draft').write_text('team')
+ (r.OLD/'automatic-update').write_text('1')
  r.command(dict(action='startup'))
  assert (legacy/'user.json').exists()
+ assert (r.BASE/'WebView/draft').read_text()=='team'
+ assert (r.BASE/'automatic-update').exists()
+ assert not (r.OLD/'WebView/draft').exists()
  d=r.directory()
  assert len(r.groups(d)[0])==1
  c=r.settings()
@@ -53,6 +59,9 @@ with tempfile.TemporaryDirectory(dir=here) as temp:
  assert (folder/'game-006.mp4').exists() and not list(folder.glob('*.jsonl'))
  (d/'keep.json').write_text('safe')
  r.command(dict(action='move',path=str(t/'other')))
+ assert d.exists() and (r.PLUGIN/'cache-next.txt').exists()
+ r.command(dict(action='startup'))
+ assert (r.BASE/'WebView/draft').read_text()=='team'
  assert not d.exists() and (r.directory()/'keep.json').is_file()
  occupied=t/'occupied'/'BBCPlusCache'
  occupied.mkdir(parents=True)
@@ -61,8 +70,10 @@ with tempfile.TemporaryDirectory(dir=here) as temp:
  else:raise AssertionError()
  assert (r.directory()/'keep.json').read_text()=='safe'
  r.command(dict(action='reset'))
+ r.command(dict(action='startup'))
  assert d==r.directory()
  r.command(dict(action='clear',kind=3))
+ assert (r.BASE/'WebView/draft').read_text()=='team'
  assert (d/'keep.json').read_text()=='safe' and not any(r.groups(d))
  print('video decoding, selective clearing, zero, move and reset OK')
  folder.mkdir(exist_ok=True)

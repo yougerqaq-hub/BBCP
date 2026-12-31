@@ -12,9 +12,9 @@ using System.Runtime.InteropServices;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using Obj=System.Collections.Generic.Dictionary<string,object>;
-[assembly:System.Reflection.AssemblyVersion("1.1.3.0")]
-[assembly:System.Reflection.AssemblyFileVersion("1.1.3.0")]
-[assembly:System.Reflection.AssemblyInformationalVersion("1.1.3")]
+[assembly:System.Reflection.AssemblyVersion("1.1.4.0")]
+[assembly:System.Reflection.AssemblyFileVersion("1.1.4.0")]
+[assembly:System.Reflection.AssemblyInformationalVersion("1.1.4")]
 #if ISOLATED
 [assembly:System.Reflection.AssemblyProduct("BBCP-isolated")]
 #else
@@ -304,7 +304,7 @@ partial class Studio : Form {
 #if TEST
                 string folder=Path.Combine(root,"link");
 #else
-                string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BBCPlus","link");
+                string folder=Path.Combine(local113,"link");
 #endif
                 string file=Path.Combine(folder,"status");
                 if(!File.Exists(file)||(DateTime.UtcNow-File.GetLastWriteTimeUtc(file)).TotalSeconds>5)throw new Exception(linkStatus);
@@ -358,7 +358,7 @@ partial class Studio : Form {
     }
     Studio(){
         Updates113();
-        Text="BBC Plus 1.1.3   ·   编队工作室";
+        Text="BBC Plus 1.1.4   ·   编队工作室";
         StartPosition=FormStartPosition.CenterScreen;
         FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;
         AutoScaleMode=AutoScaleMode.None;
@@ -417,7 +417,7 @@ partial class Studio : Form {
             }
             var child=engine;
             if(child!=null&&!child.HasExited){
-                var dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BBCPlus","link");
+                var dir=Path.Combine(local113,"link");
                 var info=(Obj)Read(Path.Combine(dir,"status"));
                 var token=(string)info["token"];
                 if(!Regex.IsMatch(token,"^[a-f0-9]{32}$")||Convert.ToInt32(Get(info,"pid"))!=child.Id)throw new Exception("BBC 会话未就绪");
@@ -496,8 +496,9 @@ partial class Studio : Form {
     async void Start(object sender,EventArgs args){
         try{
             await CacheClock();
+            if(Auto113){var updateTask=CheckUpdate113(true);}
             var work=Task.Run(()=>Catalog());
-            string cache=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BBCPlus","WebView");
+            string cache=Path.Combine(local113,"WebView");
 #if TEST
             cache=Path.Combine(root,"test-cache");Opacity=0;ShowInTaskbar=false;
 #endif

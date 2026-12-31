@@ -25,6 +25,7 @@ partial class Studio {
   ServicePointManager.SecurityProtocol|=SecurityProtocolType.Tls12;
   for(int i=0;i<5;i++){
    var r=(HttpWebRequest)WebRequest.Create(url);
+   r.CachePolicy=new System.Net.Cache.RequestCachePolicy(System.Net.Cache.RequestCacheLevel.NoCacheNoStore);
    r.UserAgent="BBCP/"+Current113;if(url.StartsWith("https://api.github.com/"))r.Accept="application/vnd.github+json";r.Timeout=40000;r.ReadWriteTimeout=30000;r.AllowAutoRedirect=false;
    using(var resp=(HttpWebResponse)r.GetResponse()){
     if((int)resp.StatusCode>=300&&(int)resp.StatusCode<400){
@@ -93,7 +94,7 @@ partial class Studio {
   updateTimer=new System.Windows.Forms.Timer{Interval=3600000};
   updateTimer.Tick+=async(o,e)=>{if(Auto113)await CheckUpdate113(true);};
   updateTimer.Start();
-  Shown+=async(o,e)=>{if(Auto113)await CheckUpdate113(true);};
+
   FormClosed+=(o,e)=>{
    if(digest113=="")return;
    try{
@@ -109,6 +110,12 @@ partial class Studio {
   try{
    string op;
    using(var rd=new StreamReader(e.Request.Content??Stream.Null,utf))op=rd.ReadToEnd();
+   if(op=="history"){
+    var url="https://raw.githubusercontent.com/"+Repo113+"/changelog/CHANGELOG.md";
+    var notes=await Task.Run(()=>utf.GetString(Fetch113(url,262144)));
+    Reply(e,new {current=Current113,notes=notes});
+    return;
+   }
    if(op=="on"){Directory.CreateDirectory(local113);File.WriteAllText(UpdateFlag,"1");}
    if(op=="off"){File.Delete(UpdateFlag);digest113="";}
    if(op=="check"||op=="install"||op=="on")await CheckUpdate113(op!="check"||Auto113);

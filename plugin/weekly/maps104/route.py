@@ -333,7 +333,8 @@ def start_button(im):
 
 def retry_start(token,page):
  import os
- status=Path(os.environ['LOCALAPPDATA'])/'BBCPlus/link/status'
+ from retention import BASE
+ status=BASE/'link/status'
  def valid():
   info=json.loads(status.read_text('utf8'))
   return (time.time()-status.stat().st_mtime<2 and info['token']==token and str(info['page'])==page

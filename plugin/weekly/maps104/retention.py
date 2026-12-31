@@ -3,9 +3,8 @@ from pathlib import Path
 import os,re,time,json,sys,shutil,hashlib,tempfile,contextlib,msvcrt,datetime
 MB=1024**2
 PLUGIN=Path(__file__).resolve().parents[2]
-BASE=Path(os.environ['LOCALAPPDATA'])/'BBCPlus'
-PTR=BASE/'cache-path.txt'
-CFG=BASE/'retention.json'
+OLD=Path(os.environ['LOCALAPPDATA'])/'BBCPlus'
+PTR=PLUGIN/'cache-path.txt'
 DEFAULT=PLUGIN/'Cache'
 SESSION=re.compile(r'\d{8}-\d{6}-\d{3}')
 REPORT=re.compile(r'(?:BBC-\d{8}-\d{6}-[0-9a-f]{8}|Plus-\d{8}-\d{6}-\d{3}-(?:[0-9a-f]{6}|fatal))\.(?:log|png)')
@@ -19,9 +18,15 @@ def check(p):
   if os.path.lexists(q) and not safe(q):raise ValueError('不支持链接或目录联接')
  return p
 def directory():
- path=check(Path(PTR.read_text('utf-8-sig').strip()) if PTR.exists() else DEFAULT)
+ pointer=PTR if PTR.exists() else OLD/'cache-path.txt'
+ path=check(Path(pointer.read_text('utf-8-sig').strip()) if pointer.exists() else DEFAULT)
  if path!=DEFAULT and path.name!='BBCPlusCache':raise ValueError('缓存目录无效')
  return path
+def paths():
+ global BASE,CFG
+ BASE=check(directory()/'LocalData')
+ CFG=BASE/'retention.json'
+paths()
 def validated(c,strict=False):
  result={}
  for k,(v,a,b) in LIMITS.items():
@@ -49,8 +54,8 @@ def store(p,data):
  os.replace(f.name,p)
 @contextlib.contextmanager
 def lock():
- BASE.mkdir(parents=True,exist_ok=True)
- with (BASE/'storage.lock').open('a+b') as f:
+ PLUGIN.mkdir(parents=True,exist_ok=True)
+ with (PLUGIN/'storage.lock').open('a+b') as f:
   f.seek(0);msvcrt.locking(f.fileno(),msvcrt.LK_LOCK,1)
   try:yield
   finally:f.seek(0);msvcrt.locking(f.fileno(),msvcrt.LK_UNLCK,1)
@@ -136,20 +141,68 @@ def move(src,dst):
     with contextlib.suppress(OSError):sub.rmdir()
   src.rmdir()
 def usage(root):
- if not root.exists() or not safe(root):return 0
+ if root.name in ('__pycache__','cache','week-current.json') or root.suffix=='.pyc' or not root.exists() or not safe(root):return 0
  if root.is_file():return root.stat().st_size
- return sum(usage(p) for p in root.iterdir())
+ total=0
+ for p in root.iterdir():
+  try:total+=usage(p)
+  except (FileNotFoundError,PermissionError):pass
+ return total
+def migrate_profile():
+ if PTR.exists():return
+ check(OLD)
+ pairs=[]
+ for name in ('WebView','link','automatic-update','retention.json'):
+  src=OLD/name
+  if not src.exists():continue
+  check(src)
+  for file in files(src) if src.is_dir() else [src]:
+   dest=check(BASE/file.relative_to(OLD))
+   dest.parent.mkdir(parents=True,exist_ok=True)
+   if not dest.exists():
+    with tempfile.NamedTemporaryFile(dir=dest.parent,delete=False) as tmp:
+     temp=Path(tmp.name)
+    try:
+     shutil.copy2(file,temp)
+     if digest(file)!=digest(temp):raise ValueError('本地数据迁移校验失败')
+     temp.rename(dest)
+    finally:temp.unlink(missing_ok=True)
+   if digest(file)!=digest(dest):raise ValueError('本地数据冲突，已保留原件 '+file.name)
+   pairs.append((file,dest))
+ if any(digest(a)!=digest(b) for a,b in pairs):raise ValueError('迁移期间数据发生变化，请退出后重试')
+ for a,b in pairs:
+  if digest(a)==digest(b):a.unlink()
+def destination(d,dst):
+ check(dst)
+ if dst!=DEFAULT and dst.name!='BBCPlusCache':raise ValueError('目标目录无效')
+ if dst==d:return
+ if dst in d.parents or d in dst.parents or os.path.lexists(dst):raise ValueError('目标已存在或路径重叠')
+ for parent in (PLUGIN,OLD,PLUGIN.parent/'assets',PLUGIN.parent/'strategy',PLUGIN.parent/'settings'):
+  if dst!=DEFAULT and (parent==dst or parent in dst.parents):raise ValueError('请选择独立目录')
 def command(q):
  with lock():
   d=directory()
+  pending=PLUGIN/'cache-next.txt'
+  if PTR.exists() and not d.is_dir():raise ValueError('本地资源目录不可用，请检查磁盘与 cache-path.txt')
   if q.get('action')=='startup':
+   if pending.exists():
+    dst=Path(pending.read_text('utf8'))
+    try:
+     destination(d,dst)
+     move(d,dst)
+    finally:pending.unlink(missing_ok=True)
+    d=directory()
+   paths()
+   BASE.mkdir(parents=True,exist_ok=True)
+   migrate_profile()
+   (BASE/'link').mkdir(exist_ok=True)
    flag=BASE/'link/replay-active'
    if flag.exists():
     prior=active_folder()
     if prior.parent==d/'Replay' and SESSION.fullmatch(prior.name) and prior.is_dir() and safe(prior):
      (prior/'stop').touch(exist_ok=True)
     flag.unlink()
-  legacy=BASE/'Diagnostics'
+  legacy=OLD/'Diagnostics'
   if not PTR.exists() and legacy.exists() and safe(legacy) and not active_folder():
    d.mkdir(parents=True,exist_ok=True)
    for group in groups(legacy):
@@ -166,12 +219,17 @@ def command(q):
       dst=d/src.relative_to(legacy)
       if dst.is_file() and digest(src)==digest(dst):src.unlink()
   d.mkdir(parents=True,exist_ok=True)
-  if not PTR.exists():store(PTR,str(d))
+  if not PTR.exists() and q.get('action')=='startup':
+   store(PTR,str(d))
+   for name in ('cache-path.txt','storage.lock'):
+    with contextlib.suppress(OSError):(OLD/name).unlink(missing_ok=True)
   if q.get('action')=='startup':
    for name in ('settle-timing.log','settle-timing.previous.log'):
     src=Path(__file__).parent/name
     if src.is_file() and safe(src) and not (d/name).exists():shutil.move(src,d/name)
   action=q.get('action','read')
+  queued=pending.read_text('utf8') if pending.exists() else ''
+  if action=='config':return dict(cfg=settings(),path=str(d),pending=queued)
   if action=='save':store(CFG,json.dumps(validated(q['cfg'],True)))
   c=settings()
   if action in ('move','reset','clear'):
@@ -181,15 +239,18 @@ def command(q):
     sweep(d,c,q['kind'])
    else:
     dst=DEFAULT if action=='reset' else check(Path(q['path']))/'BBCPlusCache'
-    for protected in [PLUGIN,BASE,PLUGIN.parent/'assets',PLUGIN.parent/'settings',PLUGIN.parent/'strategy']:
-     if (protected==dst or protected in dst.parents) and dst!=DEFAULT:raise ValueError('请选择独立的数据目录')
-    move(d,dst);d=dst
+    destination(d,dst)
+    if dst==d:pending.unlink(missing_ok=True)
+    else:store(pending,str(dst))
+    return dict(cfg=c,path=str(d),pending=str(dst) if dst!=d else '')
   if action in ('startup','daily','finish'):
    sweep(d,c,daily=action!='finish')
    return {}
   sizes=[sum(p.stat().st_size for g in items for p in g) for items in groups(d)]
-  required=sum(usage(p) for p in [PLUGIN.parent/'assets',PLUGIN.parent/'settings',PLUGIN.parent/'strategy',PLUGIN/'Bond',PLUGIN/'weekly',CFG,BASE/'WebView'/'EBWebView'/'Default'/'Local Storage',*PLUGIN.parent.glob('*.json')])
-  return dict(cfg=c,sizes=[required]+sizes,path=str(d))
+  entries=[('BBC 素材（含从者头像）',PLUGIN.parent/'assets'),('队伍与设置',PLUGIN.parent/'settings'),('策略',PLUGIN.parent/'strategy'),('羁绊计算',PLUGIN/'Bond'),('周常识别组件与地图',PLUGIN/'weekly'),('插件本地数据（含 WebView、草稿、设置和连接状态）',BASE)]
+  details=[(name,str(p),usage(p)) for name,p in entries]
+  details.append(('BBC 配置与资料',str(PLUGIN.parent/'*.json'),sum(usage(p) for p in PLUGIN.parent.glob('*.json'))))
+  return dict(cfg=c,pending=queued,sizes=[sum(row[2] for row in details)]+sizes,path=str(d),required=details)
 if __name__=='__main__':
  try:print(json.dumps(command(json.load(sys.stdin))))
  except Exception as e:print(json.dumps(dict(error=str(e))))

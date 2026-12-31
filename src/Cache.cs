@@ -6,9 +6,9 @@ using System.Threading.Tasks;
 using Microsoft.Web.WebView2.Core;
 using Obj=System.Collections.Generic.Dictionary<string,object>;
 partial class Studio {
- static readonly string local113=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BBCPlus");
+ static string local113{get{return Path.Combine(ReportDir(),"LocalData");}}
  static string ReportDir(){
-  var file=Path.Combine(local113,"cache-path.txt");
+  var file=Path.Combine(root,"cache-path.txt");
   return File.Exists(file)?File.ReadAllText(file).Trim():Path.Combine(root,"Cache");
  }
  bool cacheTask, moving113;
@@ -45,7 +45,9 @@ partial class Studio {
   }catch(Exception ex){Debug.WriteLine(ex);}
  }
  async Task CacheClock(){
-  await Sweep113("startup");
+  var init=await Task.Run(()=>RunStorage("{\"action\":\"startup\"}"));
+  var status=json.Deserialize<Obj>(init);
+  if(Get(status,"error")!=null)throw new IOException("本地资源初始化失败，未启动 WebView。"+Get(status,"error"));
   dayTimer=new System.Windows.Forms.Timer{Interval=1000};
   dayTimer.Tick+=async(o,e)=>{
    try{

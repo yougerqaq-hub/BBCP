@@ -182,12 +182,12 @@ function weeklyPage(back){
  if(bondServer()!=='CN')return '<section><h2>'+back+'自动周常</h2>目前仅支持国服 MuMu 0</section>'
  const r=weekResult,plan=r?.plans[weekMode],lock=weekBusy?'disabled':''
  let html='<section><div class="row"><h2 style="margin:0;flex:1">'+back+'隔离测试 · 周常路线</h2>'+btn(r?'刷新路线':'加载测试路线',scanWeek,'primary',lock)+(weekBusy?btn('停止',stopWeek):'')+'</div><p style="color:#86dbd3">'+esc(weekMsg||'MuMu 0　·　跳过周常任务板，执行将实际消耗 AP，请确认当前配队和体力')+'</p></section>'
- html+='<section class="row"><b>导航截图间隔</b>'+sel([50,75,100,150,200,300,500].map(v=>[v,v+' ms']),practicePoll(),v=>localStorage.setItem('practice.poll',v))+'<small>默认 100 ms · 下次定位时生效 · 切章最长等待 15 秒</small></section>'
+ html+='<section class="row"><b>导航截图间隔</b>'+sel([50,75,100,150,200,300,500].map(v=>[v,v+' ms']),practicePoll(),v=>localStorage.setItem('practice.poll',v))+tip57('默认 100 ms · 下次定位时生效 · 切章最长等待 15 秒')+'</section>'
  html+='<section class="row"><b>本地诊断</b>'+btn(replayActive?'正在录制 · 停止录制':replayEnabled?'自动录制：开':'自动录制：关',async()=>{
   if(replayActive){await replayCall('stop');replayActive=false}
   else replayEnabled=!replayEnabled
   localStorage.setItem('weekly.replay',replayEnabled?'on':'off');render()
- })+btn('打开录像目录',()=>replayCall('open'))+'<small>一键执行期间录制 MuMu 0 国服画面及操作 · 容量和清理时间可设置</small>'+'</section>'
+ })+btn('打开录像目录',()=>replayCall('open'))+tip57('一键执行期间录制 MuMu 0 国服画面及操作 · 容量和清理时间可设置')+'</section>'
  if(!r)return html
  html+='<section><div class="row"><b>测试路线</b>'+sel(Object.entries(r.plans).map(([k,v])=>[k,v.label]),weekMode,k=>{if(!weekBusy&&r.plans[k]){weekMode=k;weekMsg='';weekUsed=!!r.plans[k].used;render()}}).replace('<select','<select '+(weekBusy?'disabled':''))+'</div><div class="row" style="flex-wrap:wrap;margin-top:12px">'
  for(const [i,q] of plan.routes.entries()){
@@ -202,6 +202,6 @@ function weeklyPage(back){
  if(plan.warning)html+='<p>'+esc(plan.warning)+'</p>'
  else if(!plan.routes.length)html+='<p>已无待刷任务</p>'
  else for(const [i,q] of plan.routes.entries())html+='<div style="margin:12px 0;padding:14px 18px;border-radius:12px;background:#141e2e;border:1px solid #324258;display:flex;gap:18px;align-items:center"><b style="color:#83e2d4;font-size:19px">0'+(i+1)+'</b><div style="flex:1"><small>'+esc(q.chapter)+'　›　'+esc(q.spot)+'</small><h3 style="margin:6px 0">'+esc(q.quest)+'</h3><span style="color:#83e2d4">'+esc(q.gains==='第一关出击 1 次后换关'?'完成后换关':q.gains==='每日任务出击一次'?'每日任务':q.gains)+'</span></div><div style="text-align:right"><strong style="color:#f7d289;font-size:18px">× '+q.runs+'</strong><p>'+q.ap+' AP / 次</p></div></div>'
- return html+'<small>Mooncell · '+esc(r.status)+'　|　按常规 AP 规划，限时减免以游戏为准。掉落按期望值估算。</small></section>'
+ return html+'<small>Mooncell · '+esc(r.status)+'</small><p data-note57>按常规 AP 规划，限时减免以游戏为准。掉落按期望值估算。</p></section>'
 }
 

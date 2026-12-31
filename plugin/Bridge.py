@@ -3,7 +3,17 @@ def attach_plus(menu,ct):
     import os,json,time,uuid,webbrowser
     from tkinter import messagebox
     from types import SimpleNamespace
-    root=os.path.join(os.environ['LOCALAPPDATA'],'BBCPlus','link')
+    import sys
+    from pathlib import Path
+    folder_name='plugin'
+    origins=[Path.cwd(),*Path(sys.executable).resolve().parents]
+    pointers=[p/folder_name/'cache-path.txt' for p in origins]
+    script=Path(globals().get('__file__') or '')
+    if script.name.lower()=='bridge.py':pointers.insert(0,script.parent/'cache-path.txt')
+    pointer=next((p for p in pointers if p.is_file()),None)
+    if not pointer:raise RuntimeError('请先启动 BBCP 1.1.4 初始化本地目录')
+    cache_root=pointer.read_text('utf-8-sig').strip()
+    root=os.path.join(cache_root,'LocalData','link')
     os.makedirs(root,exist_ok=True)
     import sys,copy
     class SafeLog:
@@ -36,7 +46,7 @@ def attach_plus(menu,ct):
     state=['已接入',None]
     fault=['',None]
     def cache113():
-        with open(os.path.join(os.path.dirname(root),'cache-path.txt'),encoding='utf-8-sig') as f:return f.read().strip()
+        return cache_root
     def diagnostic104(stage,detail,screen=False):
         try:
             folder=cache113()

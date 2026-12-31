@@ -1,0 +1,36 @@
+name: BBCP Windows checks
+on:
+  push:
+    branches: [main, bbcp-1.1.4]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build plugin channels
+        shell: pwsh
+        run: |
+          nuget install Microsoft.Web.WebView2 -Version 1.0.2903.40 -Source https://api.nuget.org/v3/index.json -OutputDirectory sdk -NonInteractive
+          if ($LASTEXITCODE) { throw 'WebView2 SDK unavailable' }
+          $env:BBCP_WEBVIEW2=(Get-ChildItem sdk -Recurse -Filter Microsoft.Web.WebView2.WinForms.dll | Where-Object FullName -Match 'net4' | Select-Object -First 1).Directory.FullName
+          python -X utf8 build.py
+      - run: node tests/ui.js
+      - run: python -m pip install numpy opencv-python-headless
+      - run: python -X utf8 -B tests/test113.py
+      - run: ./tests/update.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BBCP-update
+          path: |
+            out/*-win64.zip
+            out/BBCP-update.json
+          if-no-files-found: error
