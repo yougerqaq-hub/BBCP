@@ -4,6 +4,8 @@ BBChannel 的独立 Windows 插件。当前版本为 1.1.3，提供编队、自�
 
 [下载正式发布包](https://github.com/yougerqaq-hub/BBCP/releases/latest)
 
+请下载文件名以 **-win64.zip** 结尾的版本。它包含匿名 API 限流时的备用检查路径。早期同版本的普通 ZIP 仅支持 API 检查。
+
 ## 使用范围
 
 这里提供 BBCP 的增量更新包，适用于已配好依赖的插件目录。仓库不包含 BBC 本体、游戏素材、识别样本、第三方运行库、用户配置或录像。无法仅用本仓库从零安装完整运行环境。
@@ -38,6 +40,6 @@ python -B tests/test113.py
 
 录像测试依赖 numpy 和 OpenCV。测试使用模拟画面和临时数据。更新器测试使用 1.1.2 到 1.1.3 的本地示例，升级版本时同步调整测试版本。
 
-维护时更新版本号及测试，构建并核对 out 中的两个 ZIP。将源码提交到 main，再以相同版本创建正式 Release，同时附上 BBCP-stable-版本号.zip 与 BBCP-isolated-版本号.zip。两个包上传完毕后再公开 Release。
+维护时更新版本号及测试，构建并核对 out 中的两个 ZIP。将源码提交到 main，再以相同版本创建正式 Release，同时附上 BBCP-stable-版本号-win64.zip、BBCP-isolated-版本号-win64.zip 和 BBCP-update.json。三个文件全部上传完毕后再公开 Release。备用清单须与两个 ZIP 同次构建。
 
 仅供个人学习与自动化测试交流，严禁商用、付费代装或打包售卖。感谢 BBchannel 及原作者小软绵咩咩。请遵守原版使用声明。

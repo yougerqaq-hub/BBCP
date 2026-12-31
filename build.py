@@ -1,5 +1,5 @@
 """Build plugin-only release archives with .NET Framework 4.8 on Windows."""
-import hashlib,os,re,subprocess,sys,zipfile
+import json,hashlib,os,re,subprocess,sys,zipfile
 from pathlib import Path
 os.chdir(Path(__file__).resolve().parent)
 src=Path('src')
@@ -40,9 +40,12 @@ def generate(channel):
  compile_cs('/define:'+channel.upper(),'/out:'+str(exe),'/resource:'+str(build/'apply.exe')+',apply.exe','/resource:src/embed-index.html,index.html','/resource:src/embed-style.css,style.css','/resource:'+str(js)+',app.js','/r:System.Web.Extensions.dll',*['/r:'+str(refs/('Microsoft.Web.WebView2.'+n+'.dll')) for n in ['Core','WinForms']],*map(str,cs))
  members.append(exe)
  assert len(members)==7
- archive=Path('out')/('BBCP-'+channel+'-'+version+'.zip')
+ archive=Path('out')/('BBCP-'+channel+'-'+version+'-win64.zip')
  with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as z:
   for member in members:z.write(member,member.relative_to(build).as_posix())
  print(archive,hashlib.sha256(archive.read_bytes()).hexdigest())
+ return dict(name=archive.name,size=archive.stat().st_size,digest="sha256:"+hashlib.sha256(archive.read_bytes()).hexdigest(),browser_download_url=release+"/download/v"+version+"/"+archive.name)
 if __name__=='__main__':
- for name in ['stable','isolated']:generate(name)
+ release='https://github.com/yougerqaq-hub/BBCP/releases'
+ manifest=dict(tag_name='v'+version,html_url=release+'/tag/v'+version,draft=False,prerelease=False,assets=[generate(name) for name in ['stable','isolated']])
+ Path('out/BBCP-update.json').write_text(json.dumps(manifest,indent=2),'utf8')

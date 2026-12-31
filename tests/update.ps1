@@ -9,6 +9,6 @@ foreach($n in 'weekly','live','route','retention','replay'){[IO.File]::WriteAllT
 [IO.File]::WriteAllText("$dest\Bridge.py","before")
 & $csc /nologo /codepage:65001 /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Web.Extensions.dll /out:out/test.exe tests\UpdateTests.cs src\Install.cs
 if($LASTEXITCODE){throw 'build failed'}
-& out/test.exe $dest.FullName (Resolve-Path out/BBCP-stable-1.1.3.zip).Path
+& out/test.exe $dest.FullName (Resolve-Path out/BBCP-stable-1.1.3-win64.zip).Path
 if($LASTEXITCODE){throw 'test failed'}
 

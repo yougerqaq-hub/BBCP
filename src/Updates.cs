@@ -25,11 +25,12 @@ partial class Studio {
   ServicePointManager.SecurityProtocol|=SecurityProtocolType.Tls12;
   for(int i=0;i<5;i++){
    var r=(HttpWebRequest)WebRequest.Create(url);
-   r.UserAgent="BBCP/"+Current113;if(url.StartsWith("https://api.github.com/"))r.Accept="application/vnd.github+json";r.Timeout=20000;r.ReadWriteTimeout=30000;r.AllowAutoRedirect=false;
+   r.UserAgent="BBCP/"+Current113;if(url.StartsWith("https://api.github.com/"))r.Accept="application/vnd.github+json";r.Timeout=40000;r.ReadWriteTimeout=30000;r.AllowAutoRedirect=false;
    using(var resp=(HttpWebResponse)r.GetResponse()){
     if((int)resp.StatusCode>=300&&(int)resp.StatusCode<400){
      var u=new Uri(resp.Headers["Location"]);
-     if(u.Scheme!="https"||u.Host!="release-assets.githubusercontent.com"||!u.IsDefaultPort)throw new Exception("非 GitHub 发布文件");
+     bool manifest=u.Host=="github.com"&&Regex.IsMatch(u.AbsolutePath,@"\A/"+Repo113+@"/releases/download/v\d+\.\d+\.\d+/BBCP-update\.json\z");
+     if(u.Scheme!="https"||(!manifest&&u.Host!="release-assets.githubusercontent.com")||!u.IsDefaultPort)throw new Exception("非 GitHub 发布文件");
      url=u.AbsoluteUri;continue;
     }
     if(resp.StatusCode!=HttpStatusCode.OK||resp.ContentLength>limit)throw new Exception("发布文件异常");
@@ -47,13 +48,18 @@ partial class Studio {
  }
  static string[] Check113(bool download){
   var api="https://api.github.com/repos/"+Repo113+"/releases/latest";
-  var obj=new JavaScriptSerializer().Deserialize<Obj>(utf.GetString(Fetch113(api,1048576)));
+  byte[] data;
+  try{data=Fetch113(api,1048576);}
+  catch(WebException){
+   data=Fetch113("https://github.com/"+Repo113+"/releases/latest/download/BBCP-update.json",65536);
+  }
+  var obj=new JavaScriptSerializer().Deserialize<Obj>(utf.GetString(data));
   var tag=(string)obj["tag_name"];
   if(!Regex.IsMatch(tag,@"\Av[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}\z")||(bool)obj["draft"]||(bool)obj["prerelease"]||
     (string)obj["html_url"]!="https://github.com/"+Repo113+"/releases/tag/"+tag)throw new Exception("无效的 BBCP 正式发布");
   var version=tag.Substring(1);
   if(new Version(version)<=new Version(Current113)||!download)return new[]{version,""};
-  var name="BBCP-"+Channel113+"-"+version+".zip";
+  var name="BBCP-"+Channel113+"-"+version+"-win64.zip";
   foreach(Obj asset in (System.Collections.IEnumerable)obj["assets"]){
    if((string)asset["name"]!=name)continue;
    string digest=Convert.ToString(Get(asset,"digest"));
