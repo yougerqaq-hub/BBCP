@@ -1,0 +1,41 @@
+name: Publish verified BBCP 1.1.4
+on:
+  push:
+    branches: [publish-bbcp-1.1.4]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: BBCP-update
+          run-id: 52981152727
+          github-token: ${{ github.token }}
+      - name: Verify exact tested artifacts and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: yougerqaq-hub/BBCP
+        run: |
+          set -euo pipefail
+          stable=BBCP-stable-1.1.4-win64.zip
+          isolated=BBCP-isolated-1.1.4-win64.zip
+          echo 'ae54ef58d6d5d5350ff9b38ff795ce32291ede32d07a02504355793069d3e341  BBCP-stable-1.1.4-win64.zip' | sha256sum -c
+          echo '682f1e9bd66cb68f148ff0ebf23b387b66b0d0db7079fe01df04d2a1ed673406  BBCP-isolated-1.1.4-win64.zip' | sha256sum -c
+          jq -e '.tag_name=="v1.1.4" and (.assets|length)==2 and .assets[0].digest=="sha256:ae54ef58d6d5d5350ff9b38ff795ce32291ede32d07a02504355793069d3e341" and .assets[1].digest=="sha256:682f1e9bd66cb68f148ff0ebf23b387b66b0d0db7079fe01df04d2a1ed673406"' BBCP-update.json
+          for f in "$stable" "$isolated"; do
+            unzip -t "$f"
+            test "$(unzip -Z1 "$f" | wc -l)" = 7
+            ! unzip -Z1 "$f" | grep -Ei '\.md$'
+          done
+          gh release create v1.1.4 "$stable" "$isolated" BBCP-update.json --target 2ca488908d5dc7f0169b3bd09f52d3aa2a37f409 --draft --title 'BBChannelPlus 1.1.4' --notes '正式版使用 stable，隔离测试版使用 isolated。仅更新插件，需要已有 BBCP 环境。
+
+          新增在线版本记录，优化缓存界面与悬停说明。首次启动会将旧 WebView、草稿、配置与连接数据迁移至指定资源目录的 LocalData。请保留该目录，更改位置在下次启动时生效。建议升级前退出 BBC 并备份用户数据。
+
+          [查看完整更新日志](https://github.com/yougerqaq-hub/BBCP/blob/changelog/CHANGELOG.md)'
+          gh release edit v1.1.4 --draft=false --latest
+          gh api repos/yougerqaq-hub/BBCP/releases/latest --jq '.tag_name, (.assets[] | [.name,.size,.digest])'
+          test "$(gh api repos/yougerqaq-hub/BBCP/releases/latest --jq .tag_name)" = v1.1.4
