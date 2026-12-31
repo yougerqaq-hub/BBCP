@@ -1,0 +1,41 @@
+name: Publish verified BBCP 1.1.5
+on:
+  push:
+    branches: [publish-bbcp-1.1.5]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: BBCP-update
+          run-id: 52984960472
+          github-token: ${{ github.token }}
+      - name: Verify exact tested artifacts and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: yougerqaq-hub/BBCP
+        run: |
+          set -euo pipefail
+          stable=BBCP-stable-1.1.5-win64.zip
+          isolated=BBCP-isolated-1.1.5-win64.zip
+          echo '26793bca3baf1a3980bf23ffc9583a43ad8f001b0f7d96eeab6ba834ad020099  BBCP-stable-1.1.5-win64.zip' | sha256sum -c
+          echo 'a0025833f4307c9819f3aabbd59659fd55f0d601e5a70cc78e7c0be6090d9179  BBCP-isolated-1.1.5-win64.zip' | sha256sum -c
+          jq -e '.tag_name=="v1.1.5" and (.assets|length)==2 and .assets[0].digest=="sha256:26793bca3baf1a3980bf23ffc9583a43ad8f001b0f7d96eeab6ba834ad020099" and .assets[1].digest=="sha256:a0025833f4307c9819f3aabbd59659fd55f0d601e5a70cc78e7c0be6090d9179"' BBCP-update.json
+          for f in "$stable" "$isolated"; do
+            unzip -t "$f"
+            test "$(unzip -Z1 "$f" | wc -l)" = 7
+            ! unzip -Z1 "$f" | grep -Ei '\.md$'
+          done
+          gh release create v1.1.5 "$stable" "$isolated" BBCP-update.json --target 5d51014002be20f3687a576228d43d0e05f42b42 --draft --title 'BBChannelPlus 1.1.5' --notes '正式版使用 stable，隔离测试版使用 isolated。仅更新插件，需要已有 BBCP 环境。
+
+          首次运行 1.1.5 会询问是否创建桌面快捷方式，并显示版本更新内容。新版使用独立五星 BB 图标，可直接运行 BBCPlus.exe。开启自动检查后发现新版先询问，确认后才下载。旧客户端升级本次仍按旧版流程，请在安装完成后重新打开插件。
+
+          [查看完整更新日志](https://github.com/yougerqaq-hub/BBCP/blob/changelog/CHANGELOG.md)'
+          gh release edit v1.1.5 --draft=false --latest
+          gh api repos/yougerqaq-hub/BBCP/releases/latest --jq '.tag_name, (.assets[] | [.name,.size,.digest])'
+          test "$(gh api repos/yougerqaq-hub/BBCP/releases/latest --jq .tag_name)" = v1.1.5
