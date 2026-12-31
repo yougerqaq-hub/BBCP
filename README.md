@@ -59,4 +59,8 @@ python -B tests/test113.py
 
 维护时更新版本号及测试，构建并核对 out 中的两个 ZIP。将源码提交到 main，再以相同版本创建正式 Release，同时附上 BBCP-stable-版本号-win64.zip、BBCP-isolated-版本号-win64.zip 和 BBCP-update.json。三个文件全部上传完毕后再公开 Release。备用清单须与两个 ZIP 同次构建。
 
+## [BBC Plus 使用声明](BBC%20Plus%20使用声明%28必读%29.txt)
+
 仅供个人学习与自动化测试交流，严禁商用、付费代装或打包售卖。感谢 BBchannel 及原作者小软绵咩咩。请遵守原版使用声明。
+
+羁绊计算组件使用了 [pikaball/fgo-calc（FGO 最优羁绊组队求解器）](https://github.com/pikaball/fgo-calc) 的代码，并针对本地命令行调用、冠位槽和筛选条件进行了适配。该组件遵循 [GPL-3.0](https://github.com/pikaball/fgo-calc/blob/master/LICENSE)，不适用上述 BBC Plus 使用限制。感谢 pikaball 及项目贡献者。
