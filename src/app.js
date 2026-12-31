@@ -805,8 +805,8 @@ function parseNotes114(markdown){
  }
  return versions.filter(v=>v.sections.some(s=>s.items.length))
 }
-async function history114(){
- modal('版本更新内容','<div id="history114" aria-live="polite">正在读取版本记录…</div>')
+async function history114(installed=false){
+ modal(installed===true?'当前版本更新内容':'版本更新内容','<div id="history114" aria-live="polite">正在读取版本记录…</div>')
  const host=$('#history114'),dialog=$('dialog')
  function dispose(){
   host.onclick=null
@@ -829,26 +829,79 @@ async function history114(){
    article.scrollTop=0
   }
   host.onclick=e=>{const b=e.target.closest('[data-ver]');if(b)select(+b.dataset.ver)}
-  select(0)
+  const current=versions.findIndex(v=>v.version===data.current)
+  if(installed===true&&current<0)throw Error('日志尚未同步')
+  select(installed===true?current:0)
+  if(current>=0)try{localStorage.setItem('bbcp.notes.seen',data.current)}catch{}
  }catch(e){
   if(!active())return
   host.innerHTML='<p>暂时无法读取更新记录，请检查网络后重试。</p><button>重试</button>'
-  host.querySelector('button').onclick=history114
+  host.querySelector('button').onclick=()=>history114(installed)
  }
 }
-async function updates113(op='status'){
- modal('检查 BBCP 更新','<p id="waiting113">正在读取 BBCP 发布信息…</p>')
- try{
-  const r=await (await fetch('bbcp-update',{method:'POST',body:op})).json()
-  if(!$('#waiting113'))return
-  if(!r.current)throw Error(r.error)
-  const status=r.checking?'正在检查…':r.pending?'已校验更新包，将在退出插件后安装。':r.error?r.error:r.available?'发现新版 '+r.latest:r.latest?'当前已是最新版本':'尚未检查'
-  modal('检查 BBCP 更新','<section><div class="bar"><b>BBChannelPlus · '+(r.channel==='stable'?'正式版':'隔离版')+' '+esc(r.current)+'</b></div><p>'+esc(status)+'</p><p data-note57>只检查 github.com/yougerqaq-hub/BBCP 的正式发布。开启后启动时及每小时自动检查，下载并校验新版，退出时安装。不会更新 BBC 本体。</p><label class="row"><input type="checkbox" id="auto113" '+(r.enabled?'checked':'')+'>自动获取更新</label></section><div class="row">'+btn('检查更新',()=>updates113('check'),'gold')+(r.available&&!r.pending?btn('下载并在退出时安装',()=>updates113('install')):'')+'</div>')
-  $('#auto113').onchange=e=>updates113(e.target.checked?'on':'off')
-  if(r.checking)setTimeout(()=>{if($('#auto113')&&$('dialog').open)updates113()},1500)
- }catch(e){modal('检查 BBCP 更新','<p>'+esc(e.message)+'</p>')}
+async function request115(op){
+ const r=await (await fetch('bbcp-update',{method:'POST',body:op,cache:'no-store'})).json()
+ if(!r.current&&!r.ok)throw Error(r.error||'更新服务不可用')
+ return r
 }
-
+let offered115=''
+function offer115(r,preview=false){
+ const v=preview?r.current:r.latest
+ if(!preview)offered115=v
+ modal(preview?'更新提示预览':'发现 BBCP 新版本','<section><h2>BBChannelPlus v'+esc(v)+'</h2><p>'+(preview?'仅演示确认流程，不会下载或安装。':'当前版本 v'+esc(r.current)+'。要下载并安装此更新吗？')+'</p></section><div class="row"><button id="later115">稍后再说</button><button class="gold" id="yes115">立即更新</button></div>')
+ $('#later115').onclick=closeModal
+ $('#yes115').onclick=()=>preview?history114(true):updates113('install:'+v)
+}
+async function updates113(op='status'){
+ const busy=op.startsWith('install:')
+ modal('检查 BBCP 更新','<p id="waiting113">'+(busy?'正在下载并校验更新包…':'正在读取 BBCP 发布信息…')+'</p>')
+ const host=$('#waiting113')
+ try{
+  const r=await request115(op)
+  if(!host.isConnected||!$('dialog').open)return
+  if(!r.error&&!r.checking&&!r.pending&&r.available&&['check','on'].includes(op))return offer115(r)
+  const status=r.checking?'正在检查…':r.pending?'v'+r.latest+' 已校验，可立即重启安装或在下次退出时安装。':r.error?r.error:r.available?'发现新版 '+r.latest:r.latest?'当前已是最新版本':'尚未检查'
+  modal('检查 BBCP 更新','<section><div class="bar"><b>BBChannelPlus · '+(r.channel==='stable'?'正式版':'隔离版')+' '+esc(r.current)+'</b></div><p id="status115">'+esc(status)+'</p><p data-note57>启动时及每 15 分钟检查 GitHub 正式发布。确认后才下载，只更新 BBCP。</p><label class="row"><input type="checkbox" id="auto113" '+(r.enabled?'checked':'')+'>自动检查更新</label></section><div class="row">'+(r.pending?'<button id="later115">退出时安装</button><button id="restart115" class="gold">重启并安装</button>':'<button id="preview115">预览更新提示</button><button id="check115" class="gold">检查更新</button>')+'</div>')
+  const toggle=$('#auto113')
+  toggle.onchange=e=>updates113(e.target.checked?'on':'off')
+  if(r.pending){
+   $('#later115').onclick=closeModal
+   $('#restart115').onclick=async()=>{try{await request115('restart')}catch(e){if($('#status115'))$('#status115').textContent=e.message}}
+  }else{
+   $('#check115').onclick=()=>updates113('check')
+   $('#preview115').onclick=()=>offer115(r,true)
+  }
+  if(r.checking)setTimeout(()=>{if(toggle.isConnected&&$('dialog').open)updates113()},1200)
+ }catch(e){if(host.isConnected&&$('dialog').open)host.textContent=e.message}
+}
+function idle115(){
+ return !window.plusClosing&&!weekBusy&&!live?.running&&!live?.stopping&&!live?.prompt&&!$('dialog').open&&!$('#notice').open
+}
+function whenIdle115(show){
+ if(idle115())show()
+ else setTimeout(()=>whenIdle115(show),1500)
+}
+async function poll115(){
+ try{
+  const r=await request115('poll')
+  if(r.enabled&&r.available&&!r.pending&&!r.error&&!r.checking&&offered115!==r.latest){
+   whenIdle115(async()=>{
+    try{
+     const now=await request115('status')
+     if(idle115()&&now.enabled&&now.available&&!now.checking&&!now.error&&!now.pending&&offered115!==now.latest)offer115(now)
+    }catch{}
+   })
+  }
+ }catch{}
+}
+async function startup115(){
+ try{
+  const r=await request115('status')
+  if(localStorage.getItem('bbcp.notes.seen')!==r.current)whenIdle115(()=>history114(true))
+ }catch{}
+ setTimeout(poll115,2000)
+ setInterval(poll115,15*60*1000)
+}
 const quota113={
  reportHigh:['异常日志上限',50,1,10240],reportLow:['异常清理后',30,0,10240],
  high:['录像上限',1024,10,102400],low:['录像清理后',700,0,102400],
@@ -1158,7 +1211,7 @@ async function init(){
  }catch(e){cacheError=true}
  load(Object.keys(D.plans)[0]);
 }
-init().catch(e=>{$('#state').textContent='加载失败';pluginFault('读取本地资料失败',e)});
+init().then(startup115).catch(e=>{$('#state').textContent='加载失败';pluginFault('读取本地资料失败',e)});
 
 function orderAt(key,index=Infinity){
  let order=slots.slice();
@@ -1495,7 +1548,7 @@ const toolHints58={
  '文件':'打开和保存的是 BBC 当前任务页的队伍配置。要导出 Plus 临时配队，请使用页眉的「导出配队」。',
  '常用功能':'可查询素材掉落、打开记事本或使用活动工具。',
  '系统':'可设置或取消定时关机。清除 ADB 进程会中断所有 ADB 连接，包括其他模拟器。',
- '更新':'「最新补丁」打开 BBC 作者的发布页面。「安装更新包」调用原版 BBC 的更新功能。「检查 BBCP 更新」只更新插件，可在其中开启自动获取。更新前请先停止战斗。',
+ '更新':'「最新补丁」打开 BBC 作者的发布页面。「安装更新包」调用原版 BBC 的更新功能。「检查 BBCP 更新」只更新插件，可在其中开启自动检查。更新前请先停止战斗。',
  '偏好':'在这里设置 BBC 快捷键和提示音。助战筛选、战斗和停止条件请到左侧「运行设置」调整。'
 }
 function toolPage(){

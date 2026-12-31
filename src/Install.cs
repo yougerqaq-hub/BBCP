@@ -61,7 +61,13 @@ internal class Install {
    try{Process.GetProcessById(int.Parse(args[0])).WaitForExit();}catch(ArgumentException){}
    Apply(Directory.GetParent(dir.TrimEnd('\\')).FullName,Path.Combine(dir,"package.zip"),args[1],args[2],args[3]);
    File.Delete(Path.Combine(dir,"package.zip"));
-   File.WriteAllText(Path.Combine(dir,"result.txt"),"已安装 "+args[2]);return 0;
+   File.WriteAllText(Path.Combine(dir,"result.txt"),"已安装 "+args[2]);
+   if(args.Length==5&&args[4]=="restart"){
+    var root=Directory.GetParent(dir.TrimEnd('\\')).FullName;
+    try{Process.Start(new ProcessStartInfo(Path.Combine(root,"BBCPlus.exe")){WorkingDirectory=root,UseShellExecute=false});}
+    catch(Exception){return 2;}
+   }
+   return 0;
   }catch(Exception ex){File.WriteAllText(Path.Combine(dir,"result.txt"),"更新失败 "+ex.Message);return 1;}
  }
 #endif

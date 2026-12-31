@@ -1,7 +1,7 @@
 name: BBCP Windows checks
 on:
   push:
-    branches: [main, bbcp-1.1.4]
+    branches: [main, bbcp-1.1.5]
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,6 +23,17 @@ jobs:
           if ($LASTEXITCODE) { throw 'WebView2 SDK unavailable' }
           $env:BBCP_WEBVIEW2=(Get-ChildItem sdk -Recurse -Filter Microsoft.Web.WebView2.WinForms.dll | Where-Object FullName -Match 'net4' | Select-Object -First 1).Directory.FullName
           python -X utf8 build.py
+      - name: Verify embedded Windows icons and EXE launcher
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          foreach($channel in 'stable','isolated'){
+            $file=(Resolve-Path "out/$channel/BBCPlus.exe").Path
+            $icon=[Drawing.Icon]::ExtractAssociatedIcon($file)
+            if(!$icon -or ([IO.File]::ReadAllBytes("out/$channel/BBCP.ico")[4] -ne 10)){throw 'Icon missing'}
+            $icon.Dispose()
+            if((Get-Item $file).VersionInfo.FileVersion -ne '1.1.5.0'){throw 'wrong version'}
+          }
       - run: node tests/ui.js
       - run: python -m pip install numpy opencv-python-headless
       - run: python -X utf8 -B tests/test113.py

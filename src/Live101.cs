@@ -12,9 +12,9 @@ using System.Runtime.InteropServices;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using Obj=System.Collections.Generic.Dictionary<string,object>;
-[assembly:System.Reflection.AssemblyVersion("1.1.4.0")]
-[assembly:System.Reflection.AssemblyFileVersion("1.1.4.0")]
-[assembly:System.Reflection.AssemblyInformationalVersion("1.1.4")]
+[assembly:System.Reflection.AssemblyVersion("1.1.5.0")]
+[assembly:System.Reflection.AssemblyFileVersion("1.1.5.0")]
+[assembly:System.Reflection.AssemblyInformationalVersion("1.1.5")]
 #if ISOLATED
 [assembly:System.Reflection.AssemblyProduct("BBCP-isolated")]
 #else
@@ -358,7 +358,7 @@ partial class Studio : Form {
     }
     Studio(){
         Updates113();
-        Text="BBC Plus 1.1.4   ·   编队工作室";
+        Text="BBC Plus 1.1.5   ·   编队工作室";
         StartPosition=FormStartPosition.CenterScreen;
         FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;
         AutoScaleMode=AutoScaleMode.None;
@@ -368,7 +368,7 @@ partial class Studio : Form {
         StartPosition=FormStartPosition.Manual;
         Location=new Point(screen.Left+(screen.Width-Width)/2,screen.Top+(screen.Height-Height)/2);
         BackColor=Color.FromArgb(16,20,29);
-        Icon=File.Exists(PathAt("BB.ico"))?new Icon(PathAt("BB.ico")):Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         view.Dock=DockStyle.Fill;view.DefaultBackgroundColor=BackColor;
         Controls.Add(view);
         Shown+=Start;FormClosing+=ClosingCheck;
@@ -490,13 +490,16 @@ partial class Studio : Form {
                 try{SetOriginal(true);}catch{}
                 allowClose=true;BeginInvoke(new Action(Close));
             }
-        }finally{closing=false;if(!allowClose)ResetClosing();}
+        }finally{closing=false;if(!allowClose){restart115=false;ResetClosing();}}
     }
     async void ResetClosing(){try{await view.ExecuteScriptAsync("window.plusClosing=false");}catch{}}
     async void Start(object sender,EventArgs args){
         try{
             await CacheClock();
-            if(Auto113){var updateTask=CheckUpdate113(true);}
+#if !TEST
+            FirstShortcut115();
+#endif
+
             var work=Task.Run(()=>Catalog());
             string cache=Path.Combine(local113,"WebView");
 #if TEST

@@ -19,3 +19,22 @@ for(const channel of ['stable','isolated']){
  assert(app.includes("btn('版本更新内容',history114)"))
  console.log(channel,'UI passed')
 }
+
+for(const channel of ['stable','isolated']){
+ const app=fs.readFileSync('out/'+channel+'/app.js','utf8')
+ const actions=[],elements={}
+ const get=k=>elements[k]||(elements[k]={})
+ const offer=new Function('modal','$','esc','updates113','history114','closeModal',app.slice(app.indexOf('let offered115='),app.indexOf('async function updates113'))+';return offer115')(()=>{},get,String,x=>actions.push(x),()=>actions.push('notes'),()=>actions.push('later'))
+ const r={current:'1.1.5',latest:'1.1.6'}
+ offer(r)
+ assert.deepStrictEqual(actions,[])
+ get('#later115').onclick()
+ assert.deepStrictEqual(actions,['later'])
+ offer(r,true)
+ get('#yes115').onclick()
+ assert.deepStrictEqual(actions,['later','notes'])
+ offer(r)
+ get('#yes115').onclick()
+ assert.deepStrictEqual(actions,['later','notes','install:1.1.6'])
+ console.log(channel,'confirmation passed')
+}

@@ -20,7 +20,7 @@ partial class Studio {
  bool Auto113{get{return File.Exists(UpdateFlag);}}
  string latest113="",error113="",digest113="";
  bool checking113=false;
- System.Windows.Forms.Timer updateTimer;
+ bool restart115=false;
  static byte[] Fetch113(string url,int limit){
   ServicePointManager.SecurityProtocol|=SecurityProtocolType.Tls12;
   for(int i=0;i<5;i++){
@@ -47,7 +47,7 @@ partial class Studio {
   }
   throw new Exception("请求重定向过多");
  }
- static string[] Check113(bool download){
+ static string[] Check113(string approved){
   var api="https://api.github.com/repos/"+Repo113+"/releases/latest";
   byte[] data;
   try{data=Fetch113(api,1048576);}
@@ -59,7 +59,8 @@ partial class Studio {
   if(!Regex.IsMatch(tag,@"\Av[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}\z")||(bool)obj["draft"]||(bool)obj["prerelease"]||
     (string)obj["html_url"]!="https://github.com/"+Repo113+"/releases/tag/"+tag)throw new Exception("无效的 BBCP 正式发布");
   var version=tag.Substring(1);
-  if(new Version(version)<=new Version(Current113)||!download)return new[]{version,""};
+  if(approved!=null&&version!=approved)throw new Exception("可用版本已变更，请重新检查并确认。");
+  if(new Version(version)<=new Version(Current113)||approved==null)return new[]{version,""};
   var name="BBCP-"+Channel113+"-"+version+"-win64.zip";
   foreach(Obj asset in (System.Collections.IEnumerable)obj["assets"]){
    if((string)asset["name"]!=name)continue;
@@ -79,21 +80,21 @@ partial class Studio {
   }
   throw new Exception("该版本没有当前通道的更新包");
  }
- async Task CheckUpdate113(bool install){
+ async Task CheckUpdate113(string approved){
   if(checking113||digest113!="")return;
   checking113=true;error113="";
   try{
-   var values=await Task.Run(()=>Check113(install));
+   var values=await Task.Run(()=>Check113(approved));
    latest113=values[0];digest113=values[1];
   }catch(Exception ex){error113=ex.Message;}
   finally{checking113=false;}
  }
  void Updates113(){
   var log=Path.Combine(UpdateHome,"result.txt");
-  try{if(File.Exists(log))error113=File.ReadAllText(log);}catch(IOException){}
-  updateTimer=new System.Windows.Forms.Timer{Interval=3600000};
-  updateTimer.Tick+=async(o,e)=>{if(Auto113)await CheckUpdate113(true);};
-  updateTimer.Start();
+  try{if(File.Exists(log)){
+   string result=File.ReadAllText(log);
+   if(result.StartsWith("更新失败"))error113=result;
+  }}catch(IOException){}
 
   FormClosed+=(o,e)=>{
    if(digest113=="")return;
@@ -101,7 +102,7 @@ partial class Studio {
     var worker=Path.Combine(UpdateHome,"apply-"+Guid.NewGuid().ToString("N")+".exe");
     using(var s=typeof(Studio).Assembly.GetManifestResourceStream("apply.exe"))
     using(var f=new FileStream(worker,FileMode.CreateNew))s.CopyTo(f);
-    Process.Start(new ProcessStartInfo(worker,Process.GetCurrentProcess().Id+" "+digest113+" "+latest113+" "+Channel113){UseShellExecute=false,CreateNoWindow=true});
+    Process.Start(new ProcessStartInfo(worker,Process.GetCurrentProcess().Id+" "+digest113+" "+latest113+" "+Channel113+(restart115?" restart":"")){UseShellExecute=false,CreateNoWindow=true});
    }catch(Exception ex){Debug.WriteLine(ex);}
   };
  }
@@ -117,8 +118,20 @@ partial class Studio {
     return;
    }
    if(op=="on"){Directory.CreateDirectory(local113);File.WriteAllText(UpdateFlag,"1");}
-   if(op=="off"){File.Delete(UpdateFlag);digest113="";}
-   if(op=="check"||op=="install"||op=="on")await CheckUpdate113(op!="check"||Auto113);
+   if(op=="off")File.Delete(UpdateFlag);
+   if(op=="check"||op=="on"||(op=="poll"&&Auto113))await CheckUpdate113(null);
+   if(op.StartsWith("install:")){
+    string approved=op.Substring(8);
+    if(checking113||digest113!=""||approved==""||approved!=latest113||new Version(approved)<=new Version(Current113))
+     throw new Exception("请重新检查更新。");
+    await CheckUpdate113(approved);
+   }
+   if(op=="restart"){
+    if(digest113==""||closing||moving113||Busy113())throw new Exception("请在作战、录制和迁移结束后重启。");
+    restart115=true;
+    Reply(e,new {ok=true});
+    BeginInvoke(new Action(Close));return;
+   }
    Reply(e,new {current=Current113,latest=latest113,enabled=Auto113,pending=digest113!="",checking=checking113,error=error113,channel=Channel113,available=latest113!=""&&new Version(latest113)>new Version(Current113)});
   }catch(Exception ex){Reply(e,new {error=ex.Message});}
   finally{d.Complete();}

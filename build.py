@@ -38,7 +38,8 @@ def generate(channel):
  subprocess.run(['node','--check',str(js)],check=True)
  compile_cs('/define:WORKER','/out:'+str(build/'apply.exe'),str(build/'Install.cs'))
  exe=build/'BBCPlus.exe'
- compile_cs('/define:'+channel.upper(),'/out:'+str(exe),'/resource:'+str(build/'apply.exe')+',apply.exe','/resource:src/embed-index.html,index.html','/resource:src/embed-style.css,style.css','/resource:'+str(js)+',app.js','/r:System.Web.Extensions.dll',*['/r:'+str(refs/('Microsoft.Web.WebView2.'+n+'.dll')) for n in ['Core','WinForms']],*map(str,cs))
+ subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-File','src/make-icon.ps1',str((build/'BBCP.ico').resolve())],check=True)
+ compile_cs('/define:'+channel.upper(),'/win32icon:'+str(build/'BBCP.ico'),'/r:Microsoft.CSharp.dll','/out:'+str(exe),'/resource:'+str(build/'apply.exe')+',apply.exe','/resource:src/embed-index.html,index.html','/resource:src/embed-style.css,style.css','/resource:'+str(js)+',app.js','/r:System.Web.Extensions.dll',*['/r:'+str(refs/('Microsoft.Web.WebView2.'+n+'.dll')) for n in ['Core','WinForms']],*map(str,cs))
  members.append(exe)
  assert len(members)==7
  archive=Path('out')/('BBCP-'+channel+'-'+version+'-win64.zip')

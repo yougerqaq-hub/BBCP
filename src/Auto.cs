@@ -190,7 +190,7 @@ partial class Studio {
  if(step!=1||opened!=IntPtr.Zero)Thread.Sleep(400);
  if(proc.HasExited)throw new Exception("BBC 已退出");
  if(File.Exists(file)&&(DateTime.UtcNow-File.GetLastWriteTimeUtc(file)).TotalSeconds<4&&File.ReadAllText(file).Contains("\"version\": 38")&&File.ReadAllText(file).Contains("\"pid\": "+proc.Id+",")){
- SetOriginal(false);linkStatus="BBC 已断开";return;}
+ SetOriginal(false);linkStatus="BBC 已连接";return;}
  if(pending47||own&&(StartupBox47(proc.Id,"免责声明！")!=IntPtr.Zero||StartupBox47(proc.Id,"自动连接失败")!=IntPtr.Zero)){i--;Thread.Sleep(120);continue;}
  if(step==0){
  main=Window(proc.Id,false);
