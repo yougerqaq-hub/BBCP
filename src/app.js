@@ -634,14 +634,93 @@ function track(k,np=false){
  let detail=label;if(!np&&id>=1&&id<=12)label=compact(x,id);return '<div title="'+esc(detail)+'" class="step" draggable="true" data-list="'+k+'" data-index="'+i+'"><small>0'+(i+1)+'</small>'+(np?pic(db()[name(orderAt(prefix()+'skill')[x-1])]?.pic):id===13?"◎":id?icon(id,k,i):'')+(edit?btn(esc(label),edit,'editstep'):esc(label))+btn('×',()=>removeStep(k,i),'warn')+'</div>'
  }).join('')+'</div>'
 }
-document.addEventListener('dragstart',e=>{let a=eventClosest53(e,'.step');if(a){moving=a.dataset;e.dataTransfer.setData('text/plain',a.dataset.index)}});
-document.addEventListener('dragover',e=>{if(moving&&eventClosest53(e,'.step'))e.preventDefault()});
-document.addEventListener('dragend',()=>moving=null);
+function applyOrderSwap(order,x){
+   if(Array.isArray(x)&&x.length===3&&Number.isInteger(x[0])&&x[0]>=10&&x[1]>=1&&x[1]<=3&&x[2]>=4&&x[2]<=6){
+    const a=x[1]-1,b=x[2]-1
+    ;[order[a],order[b]]=[order[b],order[a]]
+   }
+}
+function reorderSkills(list,from,gap,initial){
+ const to=gap-(gap>from?1:0)
+ if(to===from)return {to}
+ const entries=list.map((value,index)=>({value,index}))
+ entries.splice(to,0,entries.splice(from,1)[0])
+ if(!paired(entries.map(e=>e.value)))return {error:'不能拆开或嵌套条件边界'}
+ // Replay both timelines. BBC stores front-line positions, not servant identities.
+ function replay(items){
+  const order=initial.slice(),casters=[]
+  for(const {value:x,index} of items){
+   const id=actionID(x)
+   if(id>=1&&id<=9)casters[index]=order[Math.floor((id-1)/3)]
+   applyOrderSwap(order,x)
+  }
+  return casters
+ }
+ const before=replay(list.map((value,index)=>({value,index}))),after=replay(entries)
+ if(before.some((actor,i)=>actor!==after[i]))return {error:'此处换人会改变施放者，请放到原从者在场的位置'}
+ return {to,values:entries.map(e=>e.value)}
+}
+const skillMarker=document.createElement('div')
+skillMarker.id='skillMarker'
+function clearSkillDrag(){
+ skillMarker.remove()
+ if(moving)moving.node.classList.remove('dragSource')
+ moving=null
+}
+function insertionPoint(e){
+ const {root,node,key,from,list}=moving
+ if(!node.isConnected||p[key]!==list||!root.contains(e.target))return null
+ const steps=Array.from(root.querySelectorAll('.step'))
+ let best
+ for(const step of steps){
+  const rect=step.getBoundingClientRect()
+  const dy=Math.max(rect.top-e.clientY,0,e.clientY-rect.bottom)
+  for(const side of [0,1]){
+   const x=side?rect.right:rect.left
+   const dist=(x-e.clientX)**2+4*dy**2
+   if(!best||dist<best.dist)best={dist,x,rect,gap:Number(step.dataset.index)+side}
+  }
+ }
+ if(!best)return null
+ return {...best,...reorderSkills(list,from,best.gap,orderAt(key,0))}
+}
+document.addEventListener('dragstart',e=>{
+ const node=eventClosest53(e,'.step')
+ if(!node)return
+ clearSkillDrag()
+ const key=node.dataset.list,root=node.closest('.chain43,.track')
+ if(!root||!Array.isArray(p[key]))return
+ moving={node,root,key,from:Number(node.dataset.index),list:p[key]}
+ e.dataTransfer.effectAllowed='move'
+ e.dataTransfer.setData('text/plain',node.dataset.index)
+ node.classList.add('dragSource')
+})
+document.addEventListener('dragover',e=>{
+ if(!moving)return
+ const hit=insertionPoint(e)
+ if(!hit){skillMarker.remove();return}
+ e.preventDefault()
+ e.dataTransfer.dropEffect=hit.error?'none':'move'
+ const {x,rect}=hit
+ skillMarker.className=hit.error?'invalid':''
+ skillMarker.dataset.label=hit.error||(hit.values?'松开后第 '+(hit.to+1)+' 步':'原位置')
+ Object.assign(skillMarker.style,{left:x+'px',top:rect.top+'px',height:rect.height+'px'})
+ const width=hit.error?310:120
+ skillMarker.style.setProperty('--offset',Math.max(8-x,Math.min(-width/2,innerWidth-width-x-8))+'px')
+ if(!skillMarker.isConnected)document.body.append(skillMarker)
+})
+document.addEventListener('dragleave',e=>{
+ if(moving&&!moving.root.contains(e.relatedTarget))skillMarker.remove()
+})
+document.addEventListener('dragend',clearSkillDrag)
 document.addEventListener('drop',e=>{
- let dst=eventClosest53(e,'.step')?.dataset,src=moving;moving=null;
- if(!src||src.list!==dst?.list)return;
- e.preventDefault();let a=p[src.list].slice();a.splice(+dst.index,0,a.splice(+src.index,1)[0]);if(!paired(a))return;inserting=null;put(src.list,a)
-});
+ if(!moving)return
+ const key=moving.key,hit=insertionPoint(e)
+ clearSkillDrag()
+ if(!hit)return
+ e.preventDefault()
+ if(hit.values){inserting=null;put(key,hit.values)}
+})
 function targets(k,title,apply,lineup=orderAt(k),swap=false){
  let block=document.querySelector('.palette[data-key="'+k+'"]'),left=0;
  function choose(back){
@@ -848,7 +927,7 @@ let offered115=''
 function offer115(r,preview=false){
  const v=preview?r.current:r.latest
  if(!preview)offered115=v
- modal(preview?'更新提示预览':'发现 BBCP 新版本','<section><h2>BBChannelPlus v'+esc(v)+'</h2><p>'+(preview?'仅演示确认流程，不会下载或安装。':'当前版本 v'+esc(r.current)+'。要下载并安装此更新吗？')+'</p></section><div class="row"><button id="later115">稍后再说</button><button class="gold" id="yes115">立即更新</button></div>')
+ modal(preview?'更新提示预览':'发现 BBCP 新版本','<section><h2>BBChannelPlus v'+esc(v)+'</h2><p>'+(preview?'仅演示确认流程，不会下载或安装。':'当前版本 v'+esc(r.current)+'。要下载此更新吗？校验通过后，由你选择何时重启。')+'</p></section><div class="row"><button id="later115">稍后再说</button><button class="gold" id="yes115">下载更新</button></div>')
  $('#later115').onclick=closeModal
  $('#yes115').onclick=()=>preview?history114(true):updates113('install:'+v)
 }
@@ -857,11 +936,27 @@ async function updates113(op='status'){
  modal('检查 BBCP 更新','<p id="waiting113">'+(busy?'正在下载并校验更新包…':'正在读取 BBCP 发布信息…')+'</p>')
  const host=$('#waiting113')
  try{
-  const r=await request115(op)
+  let r=await request115(op)
+  if(!host.isConnected||!$('dialog').open)return
+  if(r.downloading){
+   host.innerHTML='<span id="downloadText"></span><progress id="downloadBar" aria-label="下载进度"></progress>'
+   const bar=$('#downloadBar'),label=$('#downloadText')
+   while(r.downloading){
+    if(r.total>0){
+     bar.max=r.total;bar.value=r.received
+     label.textContent=r.received===r.total?'下载完成，正在校验…':'正在下载 '+Math.floor(100*r.received/r.total)+'% · '+Math.ceil(r.received/1024)+' / '+Math.ceil(r.total/1024)+' KB'
+    }else label.textContent='正在连接下载服务器…'
+    await new Promise(resolve=>setTimeout(resolve,250))
+    if(!host.isConnected||!$('dialog').open)return
+    r=await request115('status')
+    if(!host.isConnected||!$('dialog').open)return
+   }
+  }
   if(!host.isConnected||!$('dialog').open)return
   if(!r.error&&!r.checking&&!r.pending&&r.available&&['check','on'].includes(op))return offer115(r)
-  const status=r.checking?'正在检查…':r.pending?'v'+r.latest+' 已校验，可立即重启安装或在下次退出时安装。':r.error?r.error:r.available?'发现新版 '+r.latest:r.latest?'当前已是最新版本':'尚未检查'
-  modal('检查 BBCP 更新','<section><div class="bar"><b>BBChannelPlus · '+(r.channel==='stable'?'正式版':'隔离版')+' '+esc(r.current)+'</b></div><p id="status115">'+esc(status)+'</p><p data-note57>启动时及每 15 分钟检查 GitHub 正式发布。确认后才下载，只更新 BBCP。</p><label class="row"><input type="checkbox" id="auto113" '+(r.enabled?'checked':'')+'>自动检查更新</label></section><div class="row">'+(r.pending?'<button id="later115">退出时安装</button><button id="restart115" class="gold">重启并安装</button>':'<button id="preview115">预览更新提示</button><button id="check115" class="gold">检查更新</button>')+'</div>')
+  const status=r.checking?'正在检查…':r.pending?'v'+r.latest+' 下载完成，校验通过。点击重启并更新后安装。':r.error?r.error:r.available?'发现新版 '+r.latest:r.latest?'当前已是最新版本':'尚未检查'
+  modal('检查 BBCP 更新','<section><div class="bar"><b>BBChannelPlus · '+(r.channel==='stable'?'正式版':'隔离版')+' '+esc(r.current)+'</b></div><p id="status115">'+esc(status)+'</p><p data-note57>启动时及每 15 分钟检查 GitHub 正式发布。确认后才下载，只更新 BBCP。</p><label class="row"><input type="checkbox" id="auto113" '+(r.enabled?'checked':'')+'>自动检查更新</label></section><div class="row">'+(r.pending?'<button id="later115">稍后再说</button><button id="restart115" class="gold">重启并更新</button>':'<button id="preview115">预览更新提示</button><button id="check115" class="gold">检查更新</button>')+'</div>')
+  if(r.pending)$('#status115').insertAdjacentHTML('afterend','<progress id="downloadBar" value="100" max="100" aria-label="下载完成"></progress>')
   const toggle=$('#auto113')
   toggle.onchange=e=>updates113(e.target.checked?'on':'off')
   if(r.pending){
@@ -1221,9 +1316,7 @@ function orderAt(key,index=Infinity){
    for(let j=0;j<steps.length;j++){
     if(key===base+'skill'&&j>=index)return order;
     let x=steps[j];
-    if(Array.isArray(x)&&x.length===3&&Number.isInteger(x[0])&&x[0]>=10&&x[1]>=1&&x[1]<=3&&x[2]>=4&&x[2]<=6){
-     let l=x[1]-1,r=x[2]-1;[order[l],order[r]]=[order[r],order[l]]
-    }
+    applyOrderSwap(order,x)
    }
    if(key===base+'skill')return order;
    let old=order.slice();

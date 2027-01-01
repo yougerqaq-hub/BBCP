@@ -12,9 +12,9 @@ using System.Runtime.InteropServices;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using Obj=System.Collections.Generic.Dictionary<string,object>;
-[assembly:System.Reflection.AssemblyVersion("1.1.5.0")]
-[assembly:System.Reflection.AssemblyFileVersion("1.1.5.0")]
-[assembly:System.Reflection.AssemblyInformationalVersion("1.1.5")]
+[assembly:System.Reflection.AssemblyVersion("1.1.6.0")]
+[assembly:System.Reflection.AssemblyFileVersion("1.1.6.0")]
+[assembly:System.Reflection.AssemblyInformationalVersion("1.1.6")]
 #if ISOLATED
 [assembly:System.Reflection.AssemblyProduct("BBCP-isolated")]
 #else
@@ -358,7 +358,7 @@ partial class Studio : Form {
     }
     Studio(){
         Updates113();
-        Text="BBC Plus 1.1.5   ·   编队工作室";
+        Text="BBC Plus 1.1.6   ·   编队工作室";
         StartPosition=FormStartPosition.CenterScreen;
         FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;
         AutoScaleMode=AutoScaleMode.None;
@@ -368,10 +368,34 @@ partial class Studio : Form {
         StartPosition=FormStartPosition.Manual;
         Location=new Point(screen.Left+(screen.Width-Width)/2,screen.Top+(screen.Height-Height)/2);
         BackColor=Color.FromArgb(16,20,29);
-        Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        // Avoid the shell's cached file association when assigning the window icon.
+        using(var stream=typeof(Studio).Assembly.GetManifestResourceStream("bbcp.png"))
+        using(var image=new Bitmap(stream)){
+            largeIcon=WindowIcon(image,SystemInformation.IconSize);
+            smallIcon=WindowIcon(image,SystemInformation.SmallIconSize);
+        }
+        Icon=largeIcon;
+        ShowIcon=true;
+        Disposed+=(sender,args)=>{smallIcon.Dispose();largeIcon.Dispose();};
         view.Dock=DockStyle.Fill;view.DefaultBackgroundColor=BackColor;
         Controls.Add(view);
         Shown+=Start;FormClosing+=ClosingCheck;
+    }
+    readonly Icon smallIcon,largeIcon;
+    [DllImport("user32.dll")]static extern bool DestroyIcon(IntPtr icon);
+    [DllImport("user32.dll",EntryPoint="SendMessageW")]static extern IntPtr SetWindowIcon(IntPtr hwnd,int msg,IntPtr kind,IntPtr icon);
+    static Icon WindowIcon(Bitmap image,Size size){
+        using(var bitmap=new Bitmap(image,size)){
+            IntPtr h=bitmap.GetHicon();
+            try{return (Icon)Icon.FromHandle(h).Clone();}
+            finally{DestroyIcon(h);}
+        }
+    }
+    protected override void OnHandleCreated(EventArgs e){
+        base.OnHandleCreated(e);
+        if(largeIcon==null)return;
+        SetWindowIcon(Handle,0x80,new IntPtr(1),largeIcon.Handle);
+        SetWindowIcon(Handle,0x80,IntPtr.Zero,smallIcon.Handle);
     }
     static bool BackupNotice(string title,string msg,bool confirm){
         using(var win=new Form()){

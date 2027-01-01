@@ -1,7 +1,7 @@
 name: BBCP Windows checks
 on:
   push:
-    branches: [main, bbcp-1.1.5]
+    branches: [main, bbcp-1.1.6]
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,9 +32,10 @@ jobs:
             $icon=[Drawing.Icon]::ExtractAssociatedIcon($file)
             if(!$icon -or ([IO.File]::ReadAllBytes("out/$channel/BBCP.ico")[4] -ne 10)){throw 'Icon missing'}
             $icon.Dispose()
-            if((Get-Item $file).VersionInfo.FileVersion -ne '1.1.5.0'){throw 'wrong version'}
+            if((Get-Item $file).VersionInfo.FileVersion -ne '1.1.6.0'){throw 'wrong version'}
           }
       - run: node tests/ui.js
+      - run: node tests/order.js
       - run: python -m pip install numpy opencv-python-headless
       - run: python -X utf8 -B tests/test113.py
       - run: ./tests/update.ps1

@@ -21,7 +21,9 @@ partial class Studio {
  string latest113="",error113="",digest113="";
  bool checking113=false;
  bool restart115=false;
- static byte[] Fetch113(string url,int limit){
+ volatile int received116,total116;
+ bool downloading116;
+ static byte[] Fetch113(string url,int limit,Action<int> progress=null){
   ServicePointManager.SecurityProtocol|=SecurityProtocolType.Tls12;
   for(int i=0;i<5;i++){
    var r=(HttpWebRequest)WebRequest.Create(url);
@@ -39,7 +41,7 @@ partial class Studio {
      byte[] block=new byte[65536];int n;
      while((n=stream.Read(block,0,block.Length))>0){
       if(ms.Length+n>limit)throw new Exception("文件过大");
-      ms.Write(block,0,n);
+      ms.Write(block,0,n);if(progress!=null)progress((int)ms.Length);
      }
      return ms.ToArray();
     }
@@ -47,7 +49,7 @@ partial class Studio {
   }
   throw new Exception("请求重定向过多");
  }
- static string[] Check113(string approved){
+ string[] Check113(string approved){
   var api="https://api.github.com/repos/"+Repo113+"/releases/latest";
   byte[] data;
   try{data=Fetch113(api,1048576);}
@@ -68,7 +70,9 @@ partial class Studio {
    if(!Regex.IsMatch(digest,@"\Asha256:[0-9a-f]{64}\z"))throw new Exception("发布包没有有效的 SHA-256");
    var url="https://github.com/"+Repo113+"/releases/download/"+tag+"/"+name;
    if((string)asset["browser_download_url"]!=url)throw new Exception("来源不符");
-   var bytes=Fetch113(url,16777216);
+   total116=Convert.ToInt32(asset["size"]);
+   if(total116<=0||total116>16777216)throw new Exception("更新包大小异常");
+   var bytes=Fetch113(url,total116,n=>received116=n);
    if(bytes.Length!=Convert.ToInt32(asset["size"]))throw new Exception("下载不完整");
    Directory.CreateDirectory(UpdateHome);
    if((File.GetAttributes(UpdateHome)&FileAttributes.ReparsePoint)!=0)throw new Exception("更新目录异常");
@@ -82,13 +86,14 @@ partial class Studio {
  }
  async Task CheckUpdate113(string approved){
   if(checking113||digest113!="")return;
-  checking113=true;error113="";
+  checking113=true;error113="";received116=total116=0;downloading116=approved!=null;
   try{
    var values=await Task.Run(()=>Check113(approved));
    latest113=values[0];digest113=values[1];
   }catch(Exception ex){error113=ex.Message;}
-  finally{checking113=false;}
+  finally{checking113=false;downloading116=false;}
  }
+ async void BeginDownload116(string version){await CheckUpdate113(version);}
  void Updates113(){
   var log=Path.Combine(UpdateHome,"result.txt");
   try{if(File.Exists(log)){
@@ -97,7 +102,7 @@ partial class Studio {
   }}catch(IOException){}
 
   FormClosed+=(o,e)=>{
-   if(digest113=="")return;
+   if(!restart115||digest113=="")return;
    try{
     var worker=Path.Combine(UpdateHome,"apply-"+Guid.NewGuid().ToString("N")+".exe");
     using(var s=typeof(Studio).Assembly.GetManifestResourceStream("apply.exe"))
@@ -124,7 +129,7 @@ partial class Studio {
     string approved=op.Substring(8);
     if(checking113||digest113!=""||approved==""||approved!=latest113||new Version(approved)<=new Version(Current113))
      throw new Exception("请重新检查更新。");
-    await CheckUpdate113(approved);
+    BeginDownload116(approved);
    }
    if(op=="restart"){
     if(digest113==""||closing||moving113||Busy113())throw new Exception("请在作战、录制和迁移结束后重启。");
@@ -132,7 +137,7 @@ partial class Studio {
     Reply(e,new {ok=true});
     BeginInvoke(new Action(Close));return;
    }
-   Reply(e,new {current=Current113,latest=latest113,enabled=Auto113,pending=digest113!="",checking=checking113,error=error113,channel=Channel113,available=latest113!=""&&new Version(latest113)>new Version(Current113)});
+   Reply(e,new {current=Current113,latest=latest113,enabled=Auto113,pending=digest113!="",checking=checking113,downloading=downloading116,received=received116,total=total116,error=error113,channel=Channel113,available=latest113!=""&&new Version(latest113)>new Version(Current113)});
   }catch(Exception ex){Reply(e,new {error=ex.Message});}
   finally{d.Complete();}
  }
