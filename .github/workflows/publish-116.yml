@@ -1,0 +1,56 @@
+name: Publish verified BBCP 1.1.6
+on:
+  push:
+    branches: [publish-bbcp-1.1.6]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_REPO: yougerqaq-hub/BBCP
+      TARGET: f0ea89da59252c63fae0039669a845cac9ea14d1
+    steps:
+      - name: Confirm Windows build and source revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/runs/53086198934" | jq -e --arg sha "$TARGET" '.head_sha==$sha and .conclusion=="success" and .head_branch=="bbcp-1.1.6" and .path==".github/workflows/check.yml"'
+      - uses: actions/download-artifact@v4
+        with:
+          name: BBCP-update
+          run-id: 53086198934
+          github-token: ${{ github.token }}
+      - name: Check Windows packages and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          stable=BBCP-stable-1.1.6-win64.zip
+          isolated=BBCP-isolated-1.1.6-win64.zip
+          jq -e '.tag_name=="v1.1.6" and (.assets|length)==2' BBCP-update.json
+          for f in "$stable" "$isolated"; do
+            hash=$(sha256sum "$f" | cut -d' ' -f1)
+            jq -e --arg file "$f" --arg digest "sha256:$hash" --argjson size "$(stat -c%s "$f")" '.assets[]|select(.name==$file)|.size==$size and .digest==$digest and .browser_download_url==("https://github.com/yougerqaq-hub/BBCP/releases/download/v1.1.6/"+$file)' BBCP-update.json
+            unzip -t "$f"
+            test "$(unzip -Z1 "$f" | wc -l)" = 7
+            unzip -Z1 "$f" | grep -Fx BBCPlus.exe
+          done
+          gh release create v1.1.6 "$stable" "$isolated" BBCP-update.json --target "$TARGET" --draft --title 'BBChannelPlus 1.1.6' --notes '已有 BBCP 环境请选择对应通道，正式版用 stable，隔离测试版用 isolated。
+
+          - 拖动技能时预览插入位置与步数。跨越换人导致施放者变化时，保留原顺序并提示原因。
+          - 修复任务栏可能显示空白图标的问题。
+          - 点击下载后显示进度，校验通过再点「重启并更新」。本次从旧版升级仍沿用旧版流程。
+
+          [查看完整更新日志](https://github.com/yougerqaq-hub/BBCP/blob/changelog/CHANGELOG.md)'
+          id=$(gh api "repos/$GH_REPO/releases" | jq -er '.[] | select(.tag_name=="v1.1.6" and .draft) | .id')
+          gh api "repos/$GH_REPO/releases/$id" > draft.json
+          for f in "$stable" "$isolated" BBCP-update.json; do
+            hash=$(sha256sum "$f" | cut -d' ' -f1)
+            jq -e --arg file "$f" --arg digest "sha256:$hash" '.assets[]|select(.name==$file)|.state=="uploaded" and .digest==$digest' draft.json
+          done
+          gh release edit v1.1.6 --draft=false --latest
+          gh api "repos/$GH_REPO/releases/latest" | jq -e '.tag_name=="v1.1.6" and (.assets|length)==3'
